@@ -1,0 +1,11 @@
+node_modules/
+dist/
+dist-exe/
+dist-apk/
+console-dist/
+*.db
+*.db-*
+.env
+coverage/
+flash-qa-out/
+embed-qa-out/

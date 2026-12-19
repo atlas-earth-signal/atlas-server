@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# ------------------------------------------------------------------
+# 公開前にリポジトリ内の秘密情報と個人インフラ詳細をスキャンする。
+# パターンは断片から組み立てるため、このスクリプトは自身に一致しない。
+# 一致した行の内容は決して出力しない（CIログへ秘密情報を再掲しない）。
+# ファイル名とパターン種別だけを報告する。
+# ------------------------------------------------------------------
+set -u
+cd "$(dirname "$0")/.." || exit 2
+
+patterns=(
+  "discord"'\.com/api/webhooks/[0-9]+'
+  "hooks"'\.slack\.com/services/[A-Z0-9]+'
+  "BEGIN [A-Z ]*PRIVATE"" KEY"
+  "ghp_[A-Za-z0-9]{20,}"
+  "github_pat_[A-Za-z0-9_]{20,}"
+  "AKIA[0-9A-Z]{16}"
+  "xox[baprs]-[A-Za-z0-9-]{10,}"
+  "[A-Za-z0-9_-]{24,}"'\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27,}'
+  "eyJ[A-Za-z0-9_-]{10,}"'\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}'
+  "100"'\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9]+\.[0-9]+'
+  "i-""ma""bu"
+  "(^|[^A-Za-z])ya""nagi([^A-Za-z]|$)"
+  "(^|[^A-Za-z])mina""se([^A-Za-z]|$)"
+  "Cono""Ha"
+  # ------------------
+  # 汎用: ATLAS系トークン／秘密鍵への実値代入
+  # ------------------
+  "ATLAS_[A-Z_]*(TOKEN|SECRET|API_KEY|PASSWORD)=[A-Za-z0-9_-]{16,}"
+  "ATLAS_COMPAT_TOKEN_[A-Z0-9_]+=[A-Za-z0-9_-]{16,}"
+  # ------------------
+  # tailnetホスト名・私的IP・ホームディレクトリ
+  # ------------------
+  "[A-Za-z0-9-]+\.tail[0-9a-f]+\.ts\.net"
+  "(^|[^0-9])192\.168\.[0-9]+\.[0-9]+"
+  "(^|[^0-9])172\.(1[6-9]|2[0-9]|3[01])\.[0-9]+\.[0-9]+"
+  "/home/[a-z][a-z0-9_-]*/"
+  "/Users/[A-Za-z][A-Za-z0-9_-]*/"
+)
+
+# ------------------------------------------------------------------
+# --history: 同じパターンでgit全履歴をスキャンし、コミット後に
+# 削除された秘密情報でも失敗させる。完全クローン必須
+# （CI: fetch-depth: 0）。全パッチをメモリへ読み込まず、
+# コミットごとにgit grepでファイル名だけを報告する。
+# ------------------------------------------------------------------
+if [ "${1:-}" = "--history" ]; then
+  status=0
+  for pat in "${patterns[@]}"; do
+    hits="$(git rev-list --all | while read -r commit; do
+      git grep -I -l -E "$pat" "$commit" -- . \
+        ':!package-lock.json' ':!scripts/check-public.sh' 2>/dev/null
+    done | sort -u)"
+    if [ -n "$hits" ]; then
+      echo "check-public --history: パターンに一致しました: $pat" >&2
+      printf '%s\n' "$hits" >&2
+      status=1
+    fi
+  done
+  if [ "$status" -eq 0 ]; then
+    echo "check-public --history: 問題ありません"
+  fi
+  exit "$status"
+fi
+
+status=0
+# ------------------
+# .env自体が作業ツリーにあれば警告でなく失敗
+# ------------------
+if [ -f .env ]; then
+  echo "check-public: 作業ツリーに .env ファイルがあります。公開前に削除してください" >&2
+  status=1
+fi
+for pat in "${patterns[@]}"; do
+  # ------------------
+  # linked worktreeでは.gitがファイルのため--excludeでも除く。
+  # ------------------
+  hits="$(grep -RIlE \
+      --exclude-dir=node_modules \
+      --exclude-dir=dist \
+      --exclude-dir=dist-exe \
+      --exclude-dir=.git \
+      --exclude=.git \
+      --exclude=package-lock.json \
+      --exclude=check-public.sh \
+      "$pat" . || true)"
+  if [ -n "$hits" ]; then
+    echo "check-public: パターンに一致しました: $pat" >&2
+    printf '%s\n' "$hits" >&2
+    status=1
+  fi
+done
+if [ "$status" -eq 0 ]; then
+  echo "check-public: 問題ありません"
+fi
+exit "$status"

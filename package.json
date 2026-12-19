@@ -1,0 +1,53 @@
+{
+  "name": "@atlas-earth-signal/earth-signal-server",
+  "version": "0.1.0",
+  "description": "HTTP server for disaster and infrastructure information aggregation and alerting.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com",
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "gts lint",
+    "fix": "gts fix",
+    "test": "node --test \"src/*.test.ts\" \"scripts/*.test.ts\"",
+    "check-public": "bash scripts/check-public.sh",
+    "verify": "npm run check-public && npm run lint && npm run typecheck && npm run build && npm test",
+    "start": "node dist/main.js",
+    "backup": "node scripts/backup-db.ts",
+    "restore": "node scripts/restore-db.ts",
+    "restore-drill": "node scripts/restore-drill.ts",
+    "install-master-data": "node scripts/install-master-data.ts"
+  },
+  "dependencies": {
+    "@atlas-earth-signal/earth-signal-core": "^0.1.0",
+    "@atlas-earth-signal/earth-signal-delivery": "^0.1.0",
+    "@atlas-earth-signal/earth-signal-ingest": "^0.1.0",
+    "libsodium-wrappers": "^0.8.4",
+    "opusscript": "^0.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "expect": "^30.5.2",
+    "gts": "^7.0.0",
+    "typescript": "^5.9.3"
+  },
+  "bin": {
+    "earth-signal-server": "dist/main.js"
+  }
+}
