@@ -1,5 +1,7 @@
 # earth-signal-server
 
+[![CI](https://github.com/atlas-earth-signal/atlas-server/actions/workflows/ci.yml/badge.svg)](https://github.com/atlas-earth-signal/atlas-server/actions/workflows/ci.yml)
+
 災害・インフラ情報の集約と警報配信を行うHTTPサーバーです。
 公開API、互換API契約、SSE、運用ステータス、Discordボイス読み上げを
 提供します。Webコンソールの静的ファイルは `ATLAS_CONSOLE_DIR` で
