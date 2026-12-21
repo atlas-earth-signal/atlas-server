@@ -1,7 +1,5 @@
 /**
- * ------------------
- * ESLint設定（google/gts共有設定の拡張）
- * ------------------
+ * ⚙️ ESLint設定（google/gts共有設定の拡張）
  */
 import gts from 'gts';
 

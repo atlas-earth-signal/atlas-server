@@ -1,20 +1,15 @@
-/* ==============================
-   Node.js HTTP変換層のテスト
-   ============================== */
-/* ------------------
-   node:httpとFetch形式ハンドラの変換が、本文・ヘッダー・
+/* 🧪 Node.js HTTP変換層のテスト */
+/* 📡 node:httpとFetch形式ハンドラの変換が、本文・ヘッダー・
    SSEストリーム・切断・停止を正しく運ぶことを実サーバーで
    確認する。
-   ------------------ */
+ */
 import {describe, test} from 'node:test';
 import {expect} from 'expect';
 import {serveNode} from './node-http.ts';
 import type {NodeHttpServer} from './node-http.ts';
 
 /*
- * ------------------
- * テスト用ハンドラ付きで一時サーバーを起動する
- * ------------------
+ * 🧪 テスト用ハンドラ付きで一時サーバーを起動する
  */
 async function withServer(
   fetchHandler: (req: Request, remoteIp: string | null) => Promise<Response>,
@@ -86,10 +81,9 @@ describe('node:http conversion layer', () => {
         const chunk = await reader.read();
         expect(new TextDecoder().decode(chunk.value)).toContain('event: hi');
         abort.abort();
-        /* ------------------
-         切断がサーバー側ストリームのcancelまで届くことを待つ。
+        /* 🔌 切断がサーバー側ストリームのcancelまで届くことを待つ。
          即時でないため短くポーリングする。
-         ------------------ */
+         */
         for (let i = 0; i < 50 && !cancelled; i++) {
           await new Promise(resolve => setTimeout(resolve, 20));
         }

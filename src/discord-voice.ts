@@ -1,9 +1,7 @@
 /**
- * ------------------
- * 読み上げ用に文を整える。単位・略語・記号を読みやすい形へ
+ * 🖥️ 読み上げ用に文を整える。単位・略語・記号を読みやすい形へ
  * 置き換え、長すぎる本文は先頭の文だけに短縮する。
  * 字幕表示には元の文を使い、音声だけこちらを使う。
- * ------------------
  */
 export function speechText(text: string): string {
   let out = text
@@ -41,9 +39,7 @@ export function speechText(text: string): string {
     .replace(/、+/g, '、')
     .replace(/。+/g, '。')
     .trim();
-  /* ------------------
-     長文は先頭3文・180文字まで。速報の要点だけ読む。
-     ------------------ */
+  /* 💡 長文は先頭3文・180文字まで。速報の要点だけ読む。 */
   const sentences = out.split('。').filter(Boolean);
   if (sentences.length > 3) out = `${sentences.slice(0, 3).join('。')}。`;
   if (out.length > 180) out = `${out.slice(0, 180)}。以下省略します。`;
@@ -65,9 +61,7 @@ interface VoiceLogger {
 }
 
 /**
- * ------------------
- * WAV（PCM16）からサンプル列を取り出す。
- * ------------------
+ * 💡 WAV（PCM16）からサンプル列を取り出す。
  */
 export function parseWavPcm16(buffer: Buffer): {
   sampleRate: number;
@@ -104,9 +98,7 @@ export function parseWavPcm16(buffer: Buffer): {
 }
 
 /**
- * ------------------
- * PCM16を48kHzステレオへ線形補間で変換する（Discordボイス形式）。
- * ------------------
+ * 💬 PCM16を48kHzステレオへ線形補間で変換する（Discordボイス形式）。
  */
 export function toDiscordPcm(input: {
   sampleRate: number;
@@ -134,9 +126,7 @@ export function toDiscordPcm(input: {
 }
 
 /**
- * ------------------
- * 警報音PCM（880Hz→1175Hzの二音チャイム、48kHzステレオ）。
- * ------------------
+ * 🌦️ 警報音PCM（880Hz→1175Hzの二音チャイム、48kHzステレオ）。
  */
 export function alertTonePcm(): Int16Array {
   const seconds = 0.7;
@@ -155,11 +145,9 @@ export function alertTonePcm(): Int16Array {
 }
 
 /**
- * ------------------
- * Discordボイスチャンネルへ入り、警報音と読み上げを流す最小クライアント。
+ * 🌦️ Discordボイスチャンネルへ入り、警報音と読み上げを流す最小クライアント。
  * ゲートウェイ／ボイスゲートウェイ／UDP（RTP + xsalsa20_poly1305）を
  * 公式プロトコルで実装する。読み上げ音声はWindowsのSAPIで生成する。
- * ------------------
  */
 export class DiscordVoice {
   private gateway: WebSocket | null = null;
@@ -359,9 +347,7 @@ export class DiscordVoice {
   }
 
   /**
-   * ------------------
-   * 警報音と読み上げを順番に流す。未接続・生成失敗時は警報音のみ。
-   * ------------------
+   * 🌦️ 警報音と読み上げを順番に流す。未接続・生成失敗時は警報音のみ。
    */
   announce(text: string): void {
     this.queue = this.queue

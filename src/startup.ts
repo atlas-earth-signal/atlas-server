@@ -14,14 +14,12 @@ import {
 import {MASTER_DATASETS} from './compat-master-data.ts';
 
 /**
- * ------------------------------------------------------------------
- * coreのparseConfigを超える起動事前確認: 変数間の組み合わせ、
+ * ⚠️ coreのparseConfigを超える起動事前確認: 変数間の組み合わせ、
  * ファイルシステムパス、parseConfig（純粋、I/Oなし、ソースカタログなし）では
  * 見えない運用者のタイプミス。メッセージは日本語で、原因と直し方を述べ、
  * エラー（起動拒否: 設定では運用者の要求を実現できない）と警告
  * （起動するが大きく伝える: 設定は動くが意図したものではなさそう）に
  * 分けられる。
- * ------------------------------------------------------------------
  */
 
 export interface StartupCheck {
@@ -30,9 +28,7 @@ export interface StartupCheck {
 }
 
 /**
- * ------------------
- * ATLASが読む全ATLAS_*変数。それ以外はタイプミスの可能性が高い。
- * ------------------
+ * 💡 ATLASが読む全ATLAS_*変数。それ以外はタイプミスの可能性が高い。
  */
 export const KNOWN_ENV_VARS: readonly string[] = [
   'ATLAS_HOST',
@@ -90,9 +86,7 @@ export const KNOWN_ENV_VARS: readonly string[] = [
   'ATLAS_SSE_REPLAY_BUFFER',
   'ATLAS_TRUST_PROXY',
   /*
-   * ------------------
-   * 互換API（クライアント別は接尾辞パターン）
-   * ------------------
+   * 🔌 互換API（クライアント別は接尾辞パターン）
    */
   'ATLAS_COMPAT_API',
   'ATLAS_COMPAT_CLIENTS',
@@ -105,17 +99,14 @@ export const KNOWN_ENV_VARS: readonly string[] = [
   'ATLAS_INCIDENT_DEDUP',
 ];
 
-/* ------------------
-   クライアント別互換変数はクライアント名を接尾辞に持つため
+/* 💡 クライアント別互換変数はクライアント名を接尾辞に持つため
    （ATLAS_COMPAT_TOKEN_WEB_CLIENT等）、列挙でなくパターンで認識する。
-   ------------------ */
+ */
 const COMPAT_CLIENT_ENV =
   /^ATLAS_COMPAT_(TOKEN|EEW|SOURCES|MASTERS|RATE_LIMIT)_[A-Z0-9_]+$/;
 
 /**
- * ------------------
- * 実際に実行できるソースid（ポーリングアダプタ＋WSクライアント）。
- * ------------------
+ * 🕐 実際に実行できるソースid（ポーリングアダプタ＋WSクライアント）。
  */
 export function runnableSourceIds(): string[] {
   return [
@@ -126,9 +117,7 @@ export function runnableSourceIds(): string[] {
 }
 
 /**
- * ------------------
- * 空ATLAS_SOURCES既定を適用後の有効ソースid。
- * ------------------
+ * ⚙️ 空ATLAS_SOURCES既定を適用後の有効ソースid。
  */
 export function enabledSourceIds(config: AtlasConfig): string[] {
   if (config.enabledSources.length) return [...config.enabledSources];
@@ -160,23 +149,17 @@ function hasUserinfo(raw: string): boolean {
 }
 
 /**
- * ------------------
- * 起動前検証の選択肢。コンソールのビルド成果物の場所などを受け取る。
- * ------------------
+ * ✅ 起動前検証の選択肢。コンソールのビルド成果物の場所などを受け取る。
  */
 export interface StartupOptions {
   /**
-   * ------------------
-   * ビルド済みコンソールディレクトリ。index.html欠落は警告。
-   * ------------------
+   * ⚠️ ビルド済みコンソールディレクトリ。index.html欠落は警告。
    */
   consoleDir?: string | null;
 }
 
 /**
- * ------------------
- * 設定の組み合わせとファイルシステムを起動前に検証し、エラーと警告を分けて返す。
- * ------------------
+ * ⚠️ 設定の組み合わせとファイルシステムを起動前に検証し、エラーと警告を分けて返す。
  */
 export function validateStartup(
   env: Record<string, string | undefined>,
@@ -187,10 +170,8 @@ export function validateStartup(
   const warnings: string[] = [];
   const set = (key: string) => (env[key]?.trim() ?? '') !== '';
 
-  // -------------------------------------------------------------
-  // 未知のATLAS_*変数: ほぼ常にタイプミスで、意図した設定が黙って
+  // ⚙️ 未知のATLAS_*変数: ほぼ常にタイプミスで、意図した設定が黙って
   // 既定のままになる。
-  // -------------------------------------------------------------
   for (const key of Object.keys(env)) {
     if (
       key.startsWith('ATLAS_') &&
@@ -204,9 +185,7 @@ export function validateStartup(
     }
   }
 
-  // ------------------
-  // bindアドレスの形（ポート競合はlisten時に検出）。
-  // ------------------
+  // 🔌 bindアドレスの形（ポート競合はlisten時に検出）。
   const bareHost = config.host.replace(/^\[|\]$/g, '');
   const looksIpv6 = (bareHost.match(/:/g) ?? []).length >= 2;
   if (/[\s/]/.test(bareHost) || (bareHost.includes(':') && !looksIpv6)) {
@@ -234,10 +213,8 @@ export function validateStartup(
     );
   }
 
-  // -----------------------------------------------------------------
-  // ソース: 未知idは以前黙って落とされていたため、タイプミスで全ソースが
+  // 🔌 ソース: 未知idは以前黙って落とされていたため、タイプミスで全ソースが
   // 無効化されてもサーバーは健全に見え得た。
-  // -----------------------------------------------------------------
   const runnable = runnableSourceIds();
   const seen = new Set<string>();
   for (const id of config.enabledSources) {
@@ -281,10 +258,8 @@ export function validateStartup(
         'dmdss は接続されません。APIキーを設定するか、この変数を外してください。',
     );
   }
-  // ------------------------------------------------------------------
-  // 公開面ポリシー: 未知idは、黙って何もしない（あるいは悪いことにソースを
+  // 🚨 公開面ポリシー: 未知idは、黙って何もしない（あるいは悪いことにソースを
   // 公開のままにする）タイプミスであるため、エラーにする。
-  // ------------------------------------------------------------------
   for (const [key, ids] of [
     ['ATLAS_PUBLIC_SOURCES', config.publicSources],
     ['ATLAS_INTERNAL_SOURCES', config.internalSources],
@@ -356,9 +331,7 @@ export function validateStartup(
     );
   }
 
-  // ------------------
-  // 配信の組み合わせ。
-  // ------------------
+  // 📡 配信の組み合わせ。
   if (
     config.discordWebhookUrl &&
     config.discordWebhookUrl.startsWith('http://') &&
@@ -439,9 +412,7 @@ export function validateStartup(
     );
   }
 
-  // ------------------
-  // Discord botの組み合わせ。
-  // ------------------
+  // 💬 Discord botの組み合わせ。
   if (config.discordPublicKey && !config.discordApplicationId) {
     warnings.push(
       'ATLAS_DISCORD_PUBLIC_KEY が設定されスラッシュコマンド受付は有効ですが、' +
@@ -455,12 +426,10 @@ export function validateStartup(
     );
   }
 
-  // -------------------------------------------------------------
-  // 地図タイル／帰属表示。帰属表示のないcustomレイヤーは大半のタイル
+  // ⚠️ 地図タイル／帰属表示。帰属表示のないcustomレイヤーは大半のタイル
   // ライセンスに違反するためエラー。自前ホストソースはMBTilesメタデータに
   // 帰属表示を持ち得るが、それは開いた後でしか分からない
   // （app.tsがその時点で警告する）。
-  // -------------------------------------------------------------
   if (config.mapTileLayer === 'custom' && !config.mapTileAttribution) {
     errors.push(
       'ATLAS_MAP_TILE_LAYER=custom ですが ATLAS_MAP_TILE_ATTRIBUTION（帰属表示）が未設定です。' +
@@ -473,10 +442,8 @@ export function validateStartup(
     !config.mapTileAttribution &&
     config.mapTileLayer !== 'custom'
   ) {
-    // ---------------------------------------------------------------
-    // layer=customと同じ規則: 帰属表示のない設定済み外部タイルURLは、
+    // 🗺️ layer=customと同じ規則: 帰属表示のない設定済み外部タイルURLは、
     // 選択されるとクレジットなしで表示されてしまう。
-    // ---------------------------------------------------------------
     errors.push(
       'ATLAS_MAP_TILE_URL が設定されていますが ATLAS_MAP_TILE_ATTRIBUTION（帰属表示）が未設定です。' +
         'タイル提供元のライセンス上、帰属表示は必須のことがほとんどです。' +
@@ -493,9 +460,7 @@ export function validateStartup(
     );
   }
 
-  // ------------------
-  // ファイルシステムパス。
-  // ------------------
+  // 📁 ファイルシステムパス。
   if (config.flashFontPath && !existsSync(config.flashFontPath)) {
     errors.push(
       `ATLAS_FLASH_FONT_PATH=${JSON.stringify(config.flashFontPath)} が存在しません。` +
@@ -535,9 +500,7 @@ export function validateStartup(
           }
         } catch {
           /*
-           * ------------------
-           * statが競合した。Storeオープンで報告される
-           * ------------------
+           * 💡 statが競合した。Storeオープンで報告される
            */
         }
       }
@@ -550,9 +513,7 @@ export function validateStartup(
     );
   }
 
-  // ------------------
-  // 保持期間の妥当性: 0で剪定が無効になりDBが永遠に育つ。
-  // ------------------
+  // 🗄️ 保持期間の妥当性: 0で剪定が無効になりDBが永遠に育つ。
   if (config.retentionEventDays === 0) {
     warnings.push(
       'ATLAS_RETENTION_EVENT_DAYS=0 のため解決済みイベント・配信判定・承認履歴が削除されず、' +
@@ -567,9 +528,7 @@ export function validateStartup(
   }
 
   /*
-   * ------------------
-   * 互換APIの組み合わせ検証
-   * ------------------
+   * 🔌 互換APIの組み合わせ検証
    */
   if (
     config.compatApi ||
@@ -670,11 +629,9 @@ export function validateStartup(
 }
 
 /**
- * ------------------------------------------------------------------
- * core ConfigErrorの問題文字列を日本語の運用者案内へ翻訳する。
+ * 🚨 core ConfigErrorの問題文字列を日本語の運用者案内へ翻訳する。
  * 未知の形は汎用ヒント付きで通し、新しいcore検証が説明のない
  * 英語のみの失敗に決してならないようにする。
- * ------------------------------------------------------------------
  */
 export function formatConfigProblems(problems: string[]): string[] {
   return problems.map(p => {

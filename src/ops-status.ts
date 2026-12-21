@@ -13,8 +13,7 @@ import {enabledSourceIds} from './startup.ts';
 import {redactSensitiveText} from './redact.ts';
 
 /**
- * ------------------------------------------------------------------
- * 運用者ステータス要約: 「何か黙って壊れていないか」を1応答で。
+ * ⚠️ 運用者ステータス要約: 「何か黙って壊れていないか」を1応答で。
  * 既存Store読み取りのみから構築（core API新規追加なし）: ソース別
  * ヘルス／古さ、保留中ダイジェストバケット、承認滞留、最近の配信結果、
  * DBファイルサイズ、時計／TZ。
@@ -22,7 +21,6 @@ import {redactSensitiveText} from './redact.ts';
  * 既知の限界: delivery_queueにはcoreに集約読み取りがないため、キュー
  * 合計／最古保留は最近のジョブで近似し、サンプルと表示する。
  * docs/operations.md参照。
- * ------------------------------------------------------------------
  */
 
 export interface OpsStatus {
@@ -59,10 +57,9 @@ export interface OpsStatus {
     recentJobsSampled: number;
     recentJobsByStatus: Record<string, number>;
   };
-  /* ------------------
-     配信時間の実測（直近7日、種別ごと）。情報源時刻から検知・
+  /* 🗺️ 配信時間の実測（直近7日、種別ごと）。情報源時刻から検知・
      配信判定・互換API送出までの中央値と95パーセンタイル（秒）。
-     ------------------ */
+   */
   deliveryLatency: {since: string; kinds: KindLatencyStats[]};
   approvals: {pending: number; oldestPendingAt: string | null};
   rawPayloads: {total: number};
@@ -71,9 +68,7 @@ export interface OpsStatus {
 }
 
 /**
- * ------------------
- * ホストタイムゾーンに依存しないJST（+09:00）のISO 8601。
- * ------------------
+ * 💡 ホストタイムゾーンに依存しないJST（+09:00）のISO 8601。
  */
 export function jstIso(date: Date): string {
   const jst = new Date(date.getTime() + 9 * 3600_000);
@@ -83,9 +78,7 @@ export function jstIso(date: Date): string {
 const RECENT_JOBS_SAMPLE = 200;
 
 /**
- * ------------------
- * 運用者向けの状態要約を作る。情報源の異常・配信滞留・承認待ち・DBサイズと警告を含む。
- * ------------------
+ * ⚠️ 運用者向けの状態要約を作る。情報源の異常・配信滞留・承認待ち・DBサイズと警告を含む。
  */
 export function buildOpsStatus(
   store: Store,
@@ -134,11 +127,9 @@ export function buildOpsStatus(
     const lastSuccessAgeSec = Number.isFinite(lastSuccessMs)
       ? Math.max(0, Math.floor((now.getTime() - lastSuccessMs) / 1000))
       : null;
-    // ----------------------------------------------------------------
-    // 古い = 3ポーリング間隔超（最小30分）成功なし。WSソースには
+    // 🕐 古い = 3ポーリング間隔超（最小30分）成功なし。WSソースには
     // ポーリング間隔がなく、ヘルスフィールドが生存性を担うため、そこでは
     // 非常に古い成功だけを印付ける。
-    // ----------------------------------------------------------------
     const interval = pollInterval.get(id);
     const staleAfterSec = interval ? Math.max(interval * 3, 1800) : 6 * 3600;
     const credentialMissing =
@@ -149,9 +140,7 @@ export function buildOpsStatus(
       reason = `取得失敗が続いています（連続${state.consecutiveFailures}回）`;
     } else if (state.lastErrorClass === 'PARTIAL_ERROR' && state.lastError) {
       /*
-       * ------------------
-       * 一部だけ読めていない（事業者単位の失敗分離など）。
-       * ------------------
+       * 🚨 一部だけ読めていない（事業者単位の失敗分離など）。
        */
       reason = '一部が取得できていません（不明として記録）';
     } else if (

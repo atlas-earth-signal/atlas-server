@@ -29,21 +29,17 @@ import {
 } from './desktop.ts';
 
 /**
- * ------------------
- * 単体実行ファイル版の入口。データフォルダと設定を用意し、
+ * 🔌 単体実行ファイル版の入口。データフォルダと設定を用意し、
  * 既に動いていればコンソールを開くだけで終わり、そうでなければ
  * トレイ常駐（Windows）とログ記録を付けてサーバー本体を起動する。
  * サーバー本体の設定は環境変数経由で、通常起動と全く同じ経路を通る。
- * ------------------
  */
 
 const DEFAULT_PORT = 8787;
 
 /**
- * ------------------
- * 実行ファイルに同梱された資産を読む。単体実行ファイルでない
+ * 📁 実行ファイルに同梱された資産を読む。単体実行ファイルでない
  * 開発起動では null を返し、呼び出し側がファイルシステムへ落とす。
- * ------------------
  */
 function seaAsset(name: string): Uint8Array | null {
   if (!isSea()) return null;
@@ -55,9 +51,7 @@ function seaAsset(name: string): Uint8Array | null {
 }
 
 /**
- * ------------------
- * バージョン表示。同梱資産が正で、開発起動では package.json を読む。
- * ------------------
+ * 🖥️ バージョン表示。同梱資産が正で、開発起動では package.json を読む。
  */
 function readVersion(): string {
   const asset = seaAsset('atlas-version.txt');
@@ -76,10 +70,8 @@ function readVersion(): string {
 }
 
 /**
- * ------------------
- * 同梱コンソール資産一式。単体実行ファイルでは内蔵資産、
+ * 📁 同梱コンソール資産一式。単体実行ファイルでは内蔵資産、
  * 開発起動では console-dist を読む。
- * ------------------
  */
 function loadConsoleAssets(): ConsoleAsset[] {
   if (isSea()) {
@@ -102,10 +94,8 @@ function loadConsoleAssets(): ConsoleAsset[] {
 }
 
 /**
- * ------------------
- * ログを日付ファイルへも書く。背景起動（コンソール画面なし）では
+ * 📁 ログを日付ファイルへも書く。背景起動（コンソール画面なし）では
  * 標準出力が見えないため、ファイルが唯一の手掛かりになる。
- * ------------------
  */
 function setupLogging(dataDir: string, foreground: boolean): string {
   const logDir = join(dataDir, 'logs');
@@ -119,9 +109,7 @@ function setupLogging(dataDir: string, foreground: boolean): string {
     try {
       appendFileSync(logPath, `${level} ${line}\n`);
     } catch {
-      /* ------------------
-         ログが書けなくてもサーバー自体は止めない。
-         ------------------ */
+      /* 🔌 ログが書けなくてもサーバー自体は止めない。 */
     }
   };
   const original = {
@@ -150,9 +138,7 @@ function setupLogging(dataDir: string, foreground: boolean): string {
 }
 
 /**
- * ------------------
- * ブラウザで URL を開く。失敗してもサーバー起動は続ける。
- * ------------------
+ * 🔌 ブラウザで URL を開く。失敗してもサーバー起動は続ける。
  */
 function openBrowser(url: string): void {
   try {
@@ -168,18 +154,14 @@ function openBrowser(url: string): void {
       spawn('xdg-open', [url], {detached: true, stdio: 'ignore'}).unref();
     }
   } catch {
-    /* ------------------
-       ブラウザが開けなくても URL をログに残すので手で開ける。
-       ------------------ */
+    /* 💡 ブラウザが開けなくても URL をログに残すので手で開ける。 */
   }
 }
 
 /**
- * ------------------
- * 配信画面を単体ウィンドウで開く。Edge/Chromeのアプリモード
+ * 📡 配信画面を単体ウィンドウで開く。Edge/Chromeのアプリモード
  * （アドレスバーなし）を使い、専用プロファイルで通常の
  * ブラウザと分離する。見つからなければ通常ブラウザで開く。
- * ------------------
  */
 function openAppWindow(url: string, dataDir: string): void {
   if (process.platform !== 'win32') {
@@ -239,11 +221,9 @@ function openAppWindow(url: string, dataDir: string): void {
 }
 
 /**
- * ------------------
- * Windows のエラーダイアログ。背景起動で起動失敗したときに
+ * 💬 Windows のエラーダイアログ。背景起動で起動失敗したときに
  * 何も起きていないように見えるのを防ぐ。文面は環境変数で渡し、
  * コマンドラインへの埋め込みによる引用符事故を避ける。
- * ------------------
  */
 function showErrorDialog(message: string): void {
   if (process.platform !== 'win32') return;
@@ -267,16 +247,12 @@ function showErrorDialog(message: string): void {
       },
     ).unref();
   } catch {
-    /* ------------------
-       ダイアログが出せなくてもログには残っている。
-       ------------------ */
+    /* 💡 ダイアログが出せなくてもログには残っている。 */
   }
 }
 
 /**
- * ------------------
- * 死活確認。ATLAS 本体の /healthz が ok を返すかだけを見る。
- * ------------------
+ * ✅ 死活確認。ATLAS 本体の /healthz が ok を返すかだけを見る。
  */
 async function checkHealth(port: number): Promise<boolean> {
   try {
@@ -292,9 +268,7 @@ async function checkHealth(port: number): Promise<boolean> {
 }
 
 /**
- * ------------------
- * pid が生きているか（シグナル0の存在確認）。
- * ------------------
+ * ✅ pid が生きているか（シグナル0の存在確認）。
  */
 function pidAlive(pid: number): boolean {
   try {
@@ -306,9 +280,7 @@ function pidAlive(pid: number): boolean {
 }
 
 /**
- * ------------------
- * 起動中インスタンスの記録（atlas.pid.json）。
- * ------------------
+ * 🚀 起動中インスタンスの記録（atlas.pid.json）。
  */
 interface PidRecord {
   pid: number;
@@ -329,11 +301,9 @@ function readPidRecord(dataDir: string): PidRecord | null {
 }
 
 /**
- * ------------------
- * 設定ファイル（atlas.env）を用意して環境変数へ反映する。
+ * 🔌 設定ファイル（atlas.env）を用意して環境変数へ反映する。
  * 既に環境変数で与えられた値が優先し、ファイルは不足分を補う。
  * 戻り値は最終的なポート番号。
- * ------------------
  */
 function loadConfig(
   dataDir: string,
@@ -364,11 +334,9 @@ function loadConfig(
 }
 
 /**
- * ------------------
- * トレイ常駐（Windows）を起動する。同梱の tray.ps1 とアイコンを
+ * 🔌 トレイ常駐（Windows）を起動する。同梱の tray.ps1 とアイコンを
  * データフォルダへ展開してから PowerShell で実行する。
  * トレイが出せなくてもサーバー自体は動き続ける。
- * ------------------
  */
 function startTray(dataDir: string, port: number): void {
   if (process.platform !== 'win32') return;
@@ -376,10 +344,9 @@ function startTray(dataDir: string, port: number): void {
   if (!script) return;
   try {
     const scriptPath = join(dataDir, 'tray.ps1');
-    /* ------------------
-       Windows PowerShell 5.1 は BOM なし UTF-8 を ANSI と誤読して
+    /* 💡 Windows PowerShell 5.1 は BOM なし UTF-8 を ANSI と誤読して
        日本語が化けるため、BOM を付けて書き出す。
-       ------------------ */
+     */
     const bom = Buffer.from([0xef, 0xbb, 0xbf]);
     const body = Buffer.from(script);
     writeFileSync(
@@ -420,10 +387,8 @@ function startTray(dataDir: string, port: number): void {
 }
 
 /**
- * ------------------
- * 高深刻度イベントの新着をトレイ通知へ回す。
+ * 📡 高深刻度イベントの新着をトレイ通知へ回す。
  * 公開APIを定期的に読み、初回分は記録だけして通知しない。
- * ------------------
  */
 function startNotificationPolling(dataDir: string, port: number): void {
   if (process.platform !== 'win32') return;
@@ -456,9 +421,7 @@ function startNotificationPolling(dataDir: string, port: number): void {
         );
       }
     } catch {
-      /* ------------------
-         サーバー起動直後など読めない間は次の周期で再試行する。
-         ------------------ */
+      /* 🔌 サーバー起動直後など読めない間は次の周期で再試行する。 */
     }
   };
   void poll();
@@ -466,10 +429,8 @@ function startNotificationPolling(dataDir: string, port: number): void {
 }
 
 /**
- * ------------------
- * --stop / トレイの「終了」からの停止要求を見張り、
+ * 🔌 --stop / トレイの「終了」からの停止要求を見張り、
  * サーバー本体の終了処理（SIGTERM ハンドラ）へつなぐ。
- * ------------------
  */
 function watchStopRequest(dataDir: string, startedAt: number): void {
   const stopPath = join(dataDir, 'stop.request');
@@ -482,19 +443,15 @@ function watchStopRequest(dataDir: string, startedAt: number): void {
       console.log('停止要求を受けました。ATLAS を終了します。');
       process.emit('SIGTERM');
     } catch {
-      /* ------------------
-         読めない停止要求は無視して見張りを続ける。
-         ------------------ */
+      /* 🚀 読めない停止要求は無視して見張りを続ける。 */
     }
   }, 500);
   timer.unref();
 }
 
 /**
- * ------------------
- * Windows スタートアップ登録の追加・解除（HKCU Run キー）。
+ * 🔐 Windows スタートアップ登録の追加・解除（HKCU Run キー）。
  * 管理者権限は不要で、現在のユーザーだけに効く。
- * ------------------
  */
 function setStartup(enabled: boolean): boolean {
   if (process.platform !== 'win32') {
@@ -537,10 +494,8 @@ function setStartup(enabled: boolean): boolean {
 }
 
 /**
- * ------------------
- * 入口。モードごとに処理し、run / open の未起動時だけ
+ * 🔌 入口。モードごとに処理し、run / open の未起動時だけ
  * サーバー本体を読み込んで起動する。
- * ------------------
  */
 async function desktopMain(): Promise<void> {
   const args = parseDesktopArgs(process.argv.slice(2));
@@ -628,10 +583,9 @@ async function desktopMain(): Promise<void> {
     return;
   }
 
-  /* ------------------
-     ここからサーバー起動。ログ・コンソール展開・pid記録を用意して
+  /* ⚠️ ここからサーバー起動。ログ・コンソール展開・pid記録を用意して
      本体へ渡す。設定ファイルの壊れた行は起動前に知らせる。
-     ------------------ */
+   */
   const logPath = setupLogging(dataDir, args.foreground);
   if (errors.length) {
     for (const error of errors) console.error(error);
@@ -677,9 +631,7 @@ async function desktopMain(): Promise<void> {
         unlinkSync(join(dataDir, 'atlas.pid.json'));
       }
     } catch {
-      /* ------------------
-         後片付けの失敗で終了を妨げない。
-         ------------------ */
+      /* 🚨 後片付けの失敗で終了を妨げない。 */
     }
   });
   console.log(
@@ -689,10 +641,9 @@ async function desktopMain(): Promise<void> {
   startTray(dataDir, port);
   startNotificationPolling(dataDir, port);
 
-  /* ------------------
-     本体が待ち受けを始めたらブラウザを開く。開けないまま
+  /* 🚨 本体が待ち受けを始めたらブラウザを開く。開けないまま
      30秒過ぎたら、失敗として知らせる（本体は止めない）。
-     ------------------ */
+   */
   if (args.openBrowser) {
     void (async () => {
       for (let i = 0; i < 60; i++) {
@@ -725,11 +676,9 @@ desktopMain().catch((err: unknown) => {
   process.exit(1);
 });
 /**
- * ------------------
- * アップデート確認・更新。GitHub Releasesの最新版と比べ、
+ * 🔌 アップデート確認・更新。GitHub Releasesの最新版と比べ、
  * 新しければインストーラーを取得して起動する。
  * 取得先は ATLAS_UPDATE_API_URL で差し替え可能。
- * ------------------
  */
 async function runUpdate(apply: boolean): Promise<number> {
   const current = readVersion();

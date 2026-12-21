@@ -184,9 +184,7 @@ describe('server API', () => {
     const {app, store} = setup();
     const res = await app.handle(new Request('http://x/api/v1/sources'));
     const body = (await res.json()) as {items: Record<string, unknown>[]};
-    // ------------------
-    // dummy＋opt-in 8件は既定で公開非表示（内部ポリシー）
-    // ------------------
+    // ⚙️ dummy＋opt-in 8件は既定で公開非表示（内部ポリシー）
     expect(body.items.length).toBe(19);
     expect(body.items.some(i => i.id === 'soramame')).toBe(false);
     expect(body.items.some(i => i.id === 'gdacs')).toBe(true);
@@ -244,10 +242,8 @@ const asRole = (
 };
 
 describe('RBAC permission table', () => {
-  // ------------------------------------------------------------------
-  // [method, path, body, ロール別期待値] — approve/reprocessは存在しないidを
+  // 🔐 [method, path, body, ロール別期待値] — approve/reprocessは存在しないidを
   // 使うため、権限（401/403）を404と区別できる。
-  // ------------------------------------------------------------------
   const table: [string, string, unknown, Record<string, number>][] = [
     [
       'GET',
@@ -353,9 +349,7 @@ describe('RBAC permission table', () => {
         await res.body?.cancel().catch(() => {});
       }
     }
-    // ------------------
-    // 不正トークン = 未認証であり、禁止ではない。
-    // ------------------
+    // ⚠️ 不正トークン = 未認証であり、禁止ではない。
     const bogus = await app.handle(
       new Request('http://x/api/v1/deliveries', {headers: asRole('bogus')}),
     );
@@ -369,18 +363,14 @@ describe('RBAC permission table', () => {
       new Request('http://x/api/v1/events', {headers: asRole('viewer')}),
     );
     const vb = (await viewer.json()) as {items: Record<string, unknown>[]};
-    // ------------------
-    // viewer以上にはdummyも含まれる
-    // ------------------
+    // 💡 viewer以上にはdummyも含まれる
     expect(vb.items.length).toBe(2);
     expect(vb.items.some(i => i.sourceId === 'dummy')).toBe(true);
     const anon = await app.handle(new Request('http://x/api/v1/events'));
     const ab = (await anon.json()) as {items: Record<string, unknown>[]};
     expect(ab.items.length).toBe(1);
     expect(ab.items[0]?.sourceId).toBeUndefined();
-    // ------------------
-    // x-atlas-tokenも使える。
-    // ------------------
+    // 💡 x-atlas-tokenも使える。
     const viaHeader = await app.handle(
       new Request('http://x/api/v1/deliveries', {
         headers: {'x-atlas-token': ROLE_ENV.ATLAS_OPERATOR_TOKEN},
@@ -499,9 +489,7 @@ describe('approvals API', () => {
       }),
     );
     expect(again.status).toBe(409);
-    // ------------------
-    // 2回解放されない
-    // ------------------
+    // 💡 2回解放されない
     expect(released).toEqual([approval.id]);
     store.close();
   });
@@ -695,9 +683,7 @@ describe('raw payloads + reprocessing API', () => {
     };
     expect(lb.total).toBe(1);
     expect(lb.items[0]).toMatchObject({id, sourceId: 'usgs'});
-    // ------------------
-    // 生本文なし
-    // ------------------
+    // 💡 生本文なし
     expect(JSON.stringify(lb)).not.toContain('features');
 
     const dry = await post(
@@ -716,14 +702,10 @@ describe('raw payloads + reprocessing API', () => {
     expect(db.applied).toBe(false);
     expect(db.counts.new).toBe(1);
     expect(db.examples[0]).toMatchObject({transition: 'new', title: 'M6.0 X'});
-    // ------------------
-    // dry-runは何も書かなかった
-    // ------------------
+    // 💡 dry-runは何も書かなかった
     expect(store.listEvents().length).toBe(0);
 
-    // ------------------
-    // operatorはapplyできない。
-    // ------------------
+    // 💡 operatorはapplyできない。
     expect(
       (
         await post(app, `/api/v1/raw-payloads/${id}/reprocess`, 'operator', {
@@ -745,9 +727,7 @@ describe('raw payloads + reprocessing API', () => {
     expect(store.listEvents().length).toBe(1);
     expect(transitions).toEqual(['new:M6.0 X']);
 
-    // ------------------
-    // 同じペイロードの再処理は今やunchanged。タイトル変更で更新される。
-    // ------------------
+    // 💡 同じペイロードの再処理は今やunchanged。タイトル変更で更新される。
     const again = await post(
       app,
       `/api/v1/raw-payloads/${id}/reprocess`,
@@ -812,9 +792,7 @@ describe('raw payloads + reprocessing API', () => {
 describe('delivery-decision SSE wiring', () => {
   test('store.onDecision publishes a public-safe payload to the hub', async () => {
     const {app, store} = setup(ROLE_ENV);
-    // ------------------
-    // main.tsの配線を写す。
-    // ------------------
+    // 💡 main.tsの配線を写す。
     const {sourceMeta} =
       await import('@atlas-earth-signal/earth-signal-ingest');
     store.onDecision = d => {
@@ -833,9 +811,7 @@ describe('delivery-decision SSE wiring', () => {
     };
     const res = await app.handle(new Request('http://x/api/v1/stream'));
     const reader = res.body!.getReader();
-    // ------------------
-    // 接続済み
-    // ------------------
+    // 💡 接続済み
     await reader.read();
     store.recordDecision({
       eventId: 'secret-event-id',
@@ -849,9 +825,7 @@ describe('delivery-decision SSE wiring', () => {
     const frame = new TextDecoder().decode((await reader.read()).value);
     expect(frame).toContain('event: delivery-decision');
     expect(frame).toContain('approval-pending');
-    // ------------------
-    // 内部ソースはマスクされる
-    // ------------------
+    // 📥 内部ソースはマスクされる
     expect(frame).toContain('情報源不明');
     expect(frame).not.toContain('secret-event-id');
     expect(frame).not.toContain('secret-approval-id');

@@ -26,10 +26,9 @@ function setup(env: Record<string, string> = {}) {
     magnitude: 6.1,
     latitude: 38.3,
     longitude: 141.7,
-    /* ------------------
-       発生時刻は実行時相対にする。固定日付だと24時間経過後に
+    /* 🕐 発生時刻は実行時相対にする。固定日付だと24時間経過後に
        deliveryの滞留ガードで集約され、時刻依存で落ちる。
-       ------------------ */
+     */
     occurredAt: new Date(Date.now() - 5 * 60_000).toISOString(),
     metadata: {maxScale: 50},
   });
@@ -102,9 +101,7 @@ describe('flash image preview', () => {
     const res = await app.handle(
       new Request(`http://x/api/v1/events/${event.id}/image.png`),
     );
-    // ------------------
-    // resvg＋CJKフォントがあればPNGマジック付き200、なければ綺麗な501。
-    // ------------------
+    // 🖼️ resvg＋CJKフォントがあればPNGマジック付き200、なければ綺麗な501。
     expect([200, 501]).toContain(res.status);
     if (res.status === 200) {
       expect(res.headers.get('content-type')).toContain('image/png');
@@ -137,9 +134,7 @@ describe('discord bot integration', () => {
       describeSource,
     });
     const jobs = delivery.enqueue(event, 'new');
-    // ------------------
-    // webhook未設定: botファンアウトジョブのみ。
-    // ------------------
+    // ⚙️ webhook未設定: botファンアウトジョブのみ。
     expect(jobs.length).toBe(1);
     expect(jobs[0]?.channel).toBe('discord-bot');
     expect(jobs[0]?.metadata.channelId).toBe('111111111111111111');
@@ -160,10 +155,8 @@ describe('discord bot integration', () => {
       ATLAS_DELIVERY_MODE: 'live',
       ATLAS_DISCORD_BOT_TOKEN: 'bot-token-for-test',
       ATLAS_FLASH_IMAGE_ATTACH: 'on',
-      // ----------------------------------------------------------
-      // 決定的SVG添付。PNG優先はpng.test.tsとimage.pngエンドポイント
+      // 🧪 決定的SVG添付。PNG優先はpng.test.tsとimage.pngエンドポイント
       // テストでカバーする。
-      // ----------------------------------------------------------
       ATLAS_FLASH_IMAGE_PNG: 'off',
     });
     const seen: {url: string; auth: string | null; form: FormData | null}[] =

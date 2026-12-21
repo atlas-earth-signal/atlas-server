@@ -3,20 +3,16 @@ import {existsSync, mkdirSync, renameSync, writeFileSync} from 'node:fs';
 import {dirname, join, resolve} from 'node:path';
 
 /**
- * ------------------
- * 単体実行ファイル（Windows exe）向けの起動まわり。
+ * 🔌 単体実行ファイル（Windows exe）向けの起動まわり。
  * サーバー本体（main.ts）は環境変数で設定を受け取る設計のまま変えず、
  * ここでデータフォルダ・設定ファイル・同梱コンソールの展開を用意して
  * 環境変数へ橋渡しする。副作用の小さい純粋寄りの関数を集め、
  * 実際の起動・トレイ・ブラウザ表示は desktop-main.ts が担う。
- * ------------------
  */
 
 /**
- * ------------------
- * 起動モード。run はサーバーを起動する通常動作、それ以外は
+ * 🔌 起動モード。run はサーバーを起動する通常動作、それ以外は
  * 既に動いているインスタンスへの操作か、情報表示で終わる。
- * ------------------
  */
 export type DesktopMode =
   | 'run'
@@ -31,9 +27,7 @@ export type DesktopMode =
   | 'update';
 
 /**
- * ------------------
- * コマンドライン引数の解析結果。
- * ------------------
+ * 🔄 コマンドライン引数の解析結果。
  */
 export interface DesktopArgs {
   mode: DesktopMode;
@@ -44,10 +38,8 @@ export interface DesktopArgs {
   /** 地震ライブ配信画面（#/broadcast、OBSブラウザソース用）を開くか。 */
   broadcast: boolean;
   /*
-   * ------------------
-   * 配信画面をブラウザのタブではなく単体ウィンドウ
+   * 📡 配信画面をブラウザのタブではなく単体ウィンドウ
    * （Edge/Chromeのアプリモード）で開くか。
-   * ------------------
    */
   broadcastWindow: boolean;
   /** 配信スタジオ（#/studio）を単体ウィンドウで開くか。 */
@@ -63,9 +55,7 @@ export interface DesktopArgs {
 }
 
 /**
- * ------------------
- * 使い方テキスト（--help と引数エラー時に表示する）。
- * ------------------
+ * 🚨 使い方テキスト（--help と引数エラー時に表示する）。
  */
 export const DESKTOP_USAGE = [
   'ATLAS — 災害・インフラ情報集約（単体実行ファイル版）',
@@ -97,10 +87,8 @@ export const DESKTOP_USAGE = [
 ].join('\n');
 
 /**
- * ------------------
- * コマンドライン引数を解析する。未知の引数は errors に集め、
+ * 🔄 コマンドライン引数を解析する。未知の引数は errors に集め、
  * 呼び出し側が使い方と一緒に表示して終了する。
- * ------------------
  */
 export function parseDesktopArgs(argv: string[]): DesktopArgs {
   const args: DesktopArgs = {
@@ -140,10 +128,9 @@ export function parseDesktopArgs(argv: string[]): DesktopArgs {
         setMode('open');
         break;
       case '--display':
-        /* ------------------
-           常時表示は起動と表示を兼ねる。--background と併用された
+        /* 🖥️ 常時表示は起動と表示を兼ねる。--background と併用された
            場合は後勝ちで開く側へ倒す。
-           ------------------ */
+         */
         args.display = true;
         args.openBrowser = true;
         break;
@@ -216,11 +203,9 @@ export function parseDesktopArgs(argv: string[]): DesktopArgs {
 }
 
 /**
- * ------------------
- * データフォルダを決める。優先順は --data-dir、環境変数
+ * ⚙️ データフォルダを決める。優先順は --data-dir、環境変数
  * ATLAS_DATA_DIR、Windows の %LOCALAPPDATA%\\ATLAS、
  * それ以外はホーム配下の .atlas。
- * ------------------
  */
 export function resolveDataDir(
   args: Pick<DesktopArgs, 'dataDir'>,
@@ -237,10 +222,8 @@ export function resolveDataDir(
 }
 
 /**
- * ------------------
- * atlas.env 形式（KEY=VALUE、# コメント、引用符なし）の解析。
+ * ⚠️ atlas.env 形式（KEY=VALUE、# コメント、引用符なし）の解析。
  * 値の前後空白は取り除く。壊れた行は無視せず errors に集める。
- * ------------------
  */
 export function parseEnvFile(text: string): {
   values: Record<string, string>;
@@ -276,18 +259,14 @@ export function parseEnvFile(text: string): {
 }
 
 /**
- * ------------------
- * 初回起動時に作る atlas.env の内容。安全な既定値のみを有効にし、
+ * ⚠️ 初回起動時に作る atlas.env の内容。安全な既定値のみを有効にし、
  * 危険側・要認証情報の設定はコメントで案内する。
- * ------------------
  */
 export function defaultEnvFile(port: number): string {
   return [
-    '# ------------------',
-    '# ATLAS（単体実行ファイル版）の設定。',
+    '# ⚙️ ATLAS（単体実行ファイル版）の設定。',
     '# 変更したら ATLAS を再起動してください（トレイから終了 → 再度起動）。',
     '# 全設定の一覧は docs/operations.md を参照してください。',
-    '# ------------------',
     '',
     '# 待ち受けアドレス。既定はこの PC の中だけ（ループバック）。',
     '# 他の端末から開く場合は ATLAS_ADMIN_TOKEN の設定が必須です。',
@@ -320,9 +299,7 @@ export function defaultEnvFile(port: number): string {
 }
 
 /**
- * ------------------
- * 同梱コンソール資産1件分（実行ファイル内アセット名と展開先の相対パス）。
- * ------------------
+ * 📁 同梱コンソール資産1件分（実行ファイル内アセット名と展開先の相対パス）。
  */
 export interface ConsoleAsset {
   /** 実行ファイル内アセット名（console/index.html 形式）。 */
@@ -332,10 +309,8 @@ export interface ConsoleAsset {
 }
 
 /**
- * ------------------
- * 資産一式の指紋（内容ハッシュ）。展開済みかどうかと、
+ * ✅ 資産一式の指紋（内容ハッシュ）。展開済みかどうかと、
  * バージョンアップで中身が変わったかの判定に使う。
- * ------------------
  */
 export function consoleAssetsFingerprint(assets: ConsoleAsset[]): string {
   const hash = createHash('sha256');
@@ -351,12 +326,10 @@ export function consoleAssetsFingerprint(assets: ConsoleAsset[]): string {
 }
 
 /**
- * ------------------
- * 同梱コンソールをデータフォルダ配下へ展開する。
+ * ⚠️ 同梱コンソールをデータフォルダ配下へ展開する。
  * 指紋が一致する展開済みフォルダがあれば再利用し、無ければ
  * 一時フォルダへ書いてから差し替える（途中失敗で壊れた
  * コンソールを配信しないため）。展開先パスを返す。
- * ------------------
  */
 export function extractConsoleAssets(
   assets: ConsoleAsset[],
@@ -389,9 +362,7 @@ export function extractConsoleAssets(
   try {
     renameSync(staging, target);
   } catch {
-    /* ------------------
-       別プロセスが先に展開した場合はそちらを使う。
-       ------------------ */
+    /* 💡 別プロセスが先に展開した場合はそちらを使う。 */
     if (!existsSync(join(target, 'index.html')))
       throw new Error('コンソールの展開に失敗しました');
   }
@@ -399,19 +370,15 @@ export function extractConsoleAssets(
 }
 
 /**
- * ------------------
- * Windows スタートアップ登録（HKCU Run キー）のコマンドライン。
+ * 📁 Windows スタートアップ登録（HKCU Run キー）のコマンドライン。
  * 実行ファイルパスは引用符で囲み、背景起動で登録する。
- * ------------------
  */
 export function startupCommand(exePath: string): string {
   return `"${exePath}" --background`;
 }
 
 /**
- * ------------------
- * トレイ通知の対象イベント（公開APIの項目から必要な分だけ）。
- * ------------------
+ * 📡 トレイ通知の対象イベント（公開APIの項目から必要な分だけ）。
  */
 export interface NotifyEvent {
   id: string;
@@ -421,12 +388,10 @@ export interface NotifyEvent {
 }
 
 /**
- * ------------------
- * 新着の高深刻度イベントだけを通知対象として選び出す。
+ * 📡 新着の高深刻度イベントだけを通知対象として選び出す。
  * 初回（seen が空で initial=true）は既存分を通知せず記録だけする
  * ことで、起動直後に過去分が一斉に通知されるのを防ぐ。
  * 戻り値の seen を次回へ引き継ぐ。
- * ------------------
  */
 export function selectNotifications(
   events: NotifyEvent[],
@@ -443,18 +408,14 @@ export function selectNotifications(
     if (event.severity !== 'high' && event.severity !== 'critical') continue;
     notify.push(event);
   }
-  /* ------------------
-     際限なく溜めない。古いものから落として直近分だけ残す。
-     ------------------ */
+  /* 💡 際限なく溜めない。古いものから落として直近分だけ残す。 */
   const capped = [...next].slice(-500);
   return {notify: notify.slice(0, 3), seen: new Set(capped)};
 }
 
 /**
- * ------------------
- * バージョン文字列（v接頭辞可）を数値比較する。
+ * 💡 バージョン文字列（v接頭辞可）を数値比較する。
  * a<b で負、a=b で0、a>b で正を返す。
- * ------------------
  */
 export function compareVersions(a: string, b: string): number {
   const parse = (v: string) =>

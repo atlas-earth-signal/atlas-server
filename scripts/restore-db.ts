@@ -1,14 +1,12 @@
 #!/usr/bin/env node
 /**
- * ------------------------------------------------------------------
- * ATLASデータベースバックアップを復元する。
+ * 🗄️ ATLASデータベースバックアップを復元する。
  *
  *   node scripts/restore-db.ts <backup.db> [--db ./atlas.db] [--force]
  *
  * サーバーは先に停止必須。何かを置き換える前にバックアップを検証し
  * （integrity_check＋マニフェストsha256）、既存対象DBは自動で
  * 脇へコピーされる。
- * ------------------------------------------------------------------
  */
 import {restoreDb} from '../src/ops-db.ts';
 import {instanceLockHolderAlive} from '../src/instance-lock.ts';
@@ -38,10 +36,9 @@ if (!backupPath || parsed.positional.length !== 1) {
   console.error('バックアップファイルを1つ指定してください（--help 参照）。');
   process.exit(1);
 }
-/* ------------------
-   稼働中サーバーのDBへ復元すると壊れる。インスタンスロックの
+/* ⚠️ 稼働中サーバーのDBへ復元すると壊れる。インスタンスロックの
    保持者が生存していたら、注意喚起でなく拒否する。
-   ------------------ */
+ */
 if (instanceLockHolderAlive(targetPath)) {
   console.error(
     '復元先DBは稼働中プロセスが使用しています。サーバーを停止してから' +

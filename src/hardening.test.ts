@@ -1,10 +1,7 @@
-/* ==============================
-   堅牢化の回帰テスト
-   ============================== */
-/* ------------------
-   認証ダウングレード、不正入力、資源上限、symlink脱出など、
+/* 🧪 堅牢化の回帰テスト */
+/* 🔐 認証ダウングレード、不正入力、資源上限、symlink脱出など、
    監査で見つけた問題の再発防止。
-   ------------------ */
+ */
 import {describe, test} from 'node:test';
 import {expect} from 'expect';
 import {mkdirSync, mkdtempSync, symlinkSync, writeFileSync} from 'node:fs';
@@ -105,9 +102,7 @@ describe('http hardening', () => {
         method: 'POST',
         headers: {authorization: `Bearer ${TOKEN}`},
         body: stream,
-        // ------------------
-        // Node.js（undici互換Fetch）のストリーム本文に必要
-        // ------------------
+        // 💡 Node.js（undici互換Fetch）のストリーム本文に必要
         duplex: 'half',
       } as RequestInit),
     );
@@ -133,10 +128,9 @@ describe('http hardening', () => {
     expect(leak.status).toBe(404);
     const dot = await app.handle(new Request('http://x/.env'));
     expect(dot.status).not.toBe(200);
-    /* ------------------
-       静的配信はnode:fsストリームで返す。Range・条件付き
+    /* 📡 静的配信はnode:fsストリームで返す。Range・条件付き
        リクエスト・HEADのヘッダーが揃うことを固定する。
-       ------------------ */
+     */
     writeFileSync(join(root, 'app.js'), '0123456789');
     const full = await app.handle(new Request('http://x/app.js'));
     expect(full.status).toBe(200);

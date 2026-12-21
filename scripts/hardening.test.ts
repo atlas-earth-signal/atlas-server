@@ -1,6 +1,4 @@
-/* ==============================
-   スクリプト堅牢化の回帰テスト
-   ============================== */
+/* 🧪 スクリプト堅牢化の回帰テスト */
 import {describe, test} from 'node:test';
 import {expect} from 'expect';
 import {execFileSync} from 'node:child_process';
@@ -56,10 +54,8 @@ describe('check-public', () => {
       join(dirname(fileURLToPath(import.meta.url)), 'check-public.sh'),
       join(dir, 'scripts', 'check-public.sh'),
     );
-    // --------------------------------------------------------------
-    // linked worktreeの.gitはホーム配下の実パスを持つファイル。
+    // 🧪 linked worktreeの.gitはホーム配下の実パスを持つファイル。
     // パターン文字列自体はこのテストへ書かず断片から組み立てる。
-    // --------------------------------------------------------------
     const homePath = `/${'ho'}${'me'}/someone/repo/.git/worktrees/x`;
     writeFileSync(join(dir, '.git'), `gitdir: ${homePath}\n`);
     writeFileSync(join(dir, 'README.md'), 'clean\n');

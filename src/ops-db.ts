@@ -17,15 +17,13 @@ import {SqliteDatabase, Store} from '@atlas-earth-signal/earth-signal-core';
 import {jstIso} from './ops-status.ts';
 
 /**
- * ------------------------------------------------------------------
- * ATLAS SQLiteデータベースのオンラインバックアップ／検証／復元。
+ * 🗄️ ATLAS SQLiteデータベースのオンラインバックアップ／検証／復元。
  *
  * バックアップは`VACUUM INTO`を使い、サーバーがWALモードで稼働中でも
  * 一貫した単一ファイルスナップショットを作る。atlas.dbだけのコピーでは
  * -walファイルに残る全てを欠き得るのとは異なる。全バックアップに
  * JSONマニフェスト（sha256、スキーマ版、テーブル件数）が付き、
  * 復元が何かを置き換える前に検証できる。
- * ------------------------------------------------------------------
  */
 
 export const EXPECTED_TABLES = [
@@ -41,9 +39,7 @@ export const EXPECTED_TABLES = [
 ] as const;
 
 /**
- * ------------------
- * DBファイルの検査結果。整合性・スキーマ版・テーブル件数・sha256を含む。
- * ------------------
+ * 🗄️ DBファイルの検査結果。整合性・スキーマ版・テーブル件数・sha256を含む。
  */
 export interface DbReport {
   path: string;
@@ -59,9 +55,7 @@ export interface DbReport {
 }
 
 /**
- * ------------------
- * バックアップ作成の結果。バックアップとマニフェストのパス、検査結果を持つ。
- * ------------------
+ * 📁 バックアップ作成の結果。バックアップとマニフェストのパス、検査結果を持つ。
  */
 export interface BackupResult {
   backupPath: string;
@@ -70,9 +64,7 @@ export interface BackupResult {
 }
 
 /*
- * ------------------
- * DB全体をメモリへ読まずチャンク単位でハッシュする
- * ------------------
+ * 🗄️ DB全体をメモリへ読まずチャンク単位でハッシュする
  */
 function sha256File(path: string): string {
   const hash = createHash('sha256');
@@ -95,9 +87,7 @@ function sqlStringLiteral(value: string): string {
 }
 
 /**
- * ------------------
- * 変更せずにデータベースファイルを調べる（読み取り専用オープン）。
- * ------------------
+ * 🗄️ 変更せずにデータベースファイルを調べる（読み取り専用オープン）。
  */
 export function inspectDb(path: string): DbReport {
   const abs = resolve(path);
@@ -117,10 +107,9 @@ export function inspectDb(path: string): DbReport {
     );
   }
   try {
-    /* ------------------
-       integrity_checkは複数行のエラーを返し得る。先頭行だけ
+    /* 🚨 integrity_checkは複数行のエラーを返し得る。先頭行だけ
        見ると後続の破損を見落とすため全行を確認する。
-       ------------------ */
+     */
     const integrityRows = db.prepare('PRAGMA integrity_check').all() as {
       integrity_check: string;
     }[];
@@ -180,9 +169,7 @@ export function inspectDb(path: string): DbReport {
 }
 
 /**
- * ------------------
- * レポートが使用可能なATLAS DBを表していない限り日本語エラーを投げる。
- * ------------------
+ * 🗄️ レポートが使用可能なATLAS DBを表していない限り日本語エラーを投げる。
  */
 export function assertUsableDb(report: DbReport, role: string): void {
   if (report.integrity !== 'ok') {
@@ -200,10 +187,8 @@ export function assertUsableDb(report: DbReport, role: string): void {
 }
 
 /**
- * ---------------------------------------------------------------
- * オンラインバックアップ: 新ファイルへVACUUM INTO＋マニフェスト。
+ * 🔌 オンラインバックアップ: 新ファイルへVACUUM INTO＋マニフェスト。
  * 既存バックアップの上書きは拒否する。サーバー稼働中でも安全。
- * ---------------------------------------------------------------
  */
 export function backupDb(sourcePath: string, destPath: string): BackupResult {
   const src = resolve(sourcePath);
@@ -246,9 +231,7 @@ export function backupDb(sourcePath: string, destPath: string): BackupResult {
       createdAt: new Date().toISOString(),
       createdAtJst: jstIso(new Date()),
       /*
-       * ------------------
-       * 実パスは共有時に個人インフラ情報になるため名前だけ
-       * ------------------
+       * 📁 実パスは共有時に個人インフラ情報になるため名前だけ
        */
       sourceFile: basename(src),
       backupFile: basename(dest),
@@ -258,9 +241,7 @@ export function backupDb(sourcePath: string, destPath: string): BackupResult {
       tables: report.tables,
     };
     /*
-     * ------------------
-     * 既存マニフェストを黙って上書きしない
-     * ------------------
+     * 💡 既存マニフェストを黙って上書きしない
      */
     writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, {
       flag: 'wx',
@@ -268,9 +249,7 @@ export function backupDb(sourcePath: string, destPath: string): BackupResult {
     return {backupPath: dest, manifestPath, report};
   } catch (err) {
     /*
-     * ------------------
-     * 不完全なバックアップ／マニフェストを残さない
-     * ------------------
+     * 💡 不完全なバックアップ／マニフェストを残さない
      */
     rmSync(dest, {force: true});
     rmSync(manifestPath, {force: true});
@@ -279,9 +258,7 @@ export function backupDb(sourcePath: string, destPath: string): BackupResult {
 }
 
 /**
- * ------------------
- * JSTタイムスタンプ付き既定バックアップファイル名。
- * ------------------
+ * ⚙️ JSTタイムスタンプ付き既定バックアップファイル名。
  */
 export function defaultBackupName(now: Date = new Date()): string {
   const stamp = jstIso(now).replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
@@ -289,29 +266,23 @@ export function defaultBackupName(now: Date = new Date()): string {
 }
 
 /**
- * ------------------
- * 復元の結果。復元先・検査結果・置き換えた旧DBの安全コピーのパスを持つ。
- * ------------------
+ * 🗄️ 復元の結果。復元先・検査結果・置き換えた旧DBの安全コピーのパスを持つ。
  */
 export interface RestoreResult {
   targetPath: string;
   report: DbReport;
   /**
-   * ------------------
-   * 置き換えられたDBの安全コピー（存在した場合）。
-   * ------------------
+   * 🗄️ 置き換えられたDBの安全コピー（存在した場合）。
    */
   safetyCopyPath: string | null;
 }
 
 /**
- * ------------------------------------------------------------------
- * 検証済みバックアップを対象DBパスへ復元する。
+ * ⚠️ 検証済みバックアップを対象DBパスへ復元する。
  * サーバーは先に停止必須（呼び出し元が確認する）。稼働中サーバーの下で
  * 復元すると、そのデータベース認識が壊れる。既存対象はまず脇へ
  * コピーされ（黙って失われない）、旧DBの古い-wal/-shmファイルは、
  * 復元ファイルへ再生されないよう削除される。
- * ------------------------------------------------------------------
  */
 export function restoreDb(
   backupPath: string,
@@ -327,10 +298,8 @@ export function restoreDb(
   }
   const report = inspectDb(backup);
   assertUsableDb(report, '復元元バックアップ');
-  // -----------------------------------------------------------------
-  // マニフェストがあれば照合する: 切り詰め／破損したバックアップの
+  // 🗄️ マニフェストがあれば照合する: 切り詰め／破損したバックアップの
   // コピーが稼働中DBを置き換えてはならない。
-  // -----------------------------------------------------------------
   const manifestPath = `${backup}.manifest.json`;
   if (existsSync(manifestPath)) {
     try {
@@ -370,10 +339,9 @@ export function restoreDb(
       .replace(/[-:]/g, '')
       .replace('T', '-')
       .slice(0, 15);
-    /* ------------------
-       安全コピー名は一意にする。秒単位の名前だと同一秒の再実行で
+    /* 💡 安全コピー名は一意にする。秒単位の名前だと同一秒の再実行で
        既存の安全コピーを上書きし得る。
-       ------------------ */
+     */
     safetyCopyPath = `${target}.pre-restore-${stamp}-${process.pid}-${randomUUID().slice(0, 8)}.db`;
     try {
       const db = new SqliteDatabase(target, {readOnly: true});
@@ -383,28 +351,23 @@ export function restoreDb(
         db.close();
       }
     } catch {
-      // ------------------
-      // 対象は置き換え中の破損ファイルかもしれない。生バイトを保持する。
-      // ------------------
+      // 📁 対象は置き換え中の破損ファイルかもしれない。生バイトを保持する。
       rmSync(safetyCopyPath, {force: true});
       copyFileSync(target, safetyCopyPath);
     }
   }
   /*
-   * ------------------
-   * 予測可能な一時ファイル名を使わない（symlink競合対策）
-   * ------------------
+   * 📁 予測可能な一時ファイル名を使わない（symlink競合対策）
    */
   const tmp = join(
     dirname(target),
     `.${basename(target)}.restore-${process.pid}-${randomUUID()}.tmp`,
   );
   copyFileSync(backup, tmp);
-  /* ------------------
-     入れ替え前に旧DBのWALサイドカーを脇へ退避する: 復元ファイルへ
+  /* 🗄️ 入れ替え前に旧DBのWALサイドカーを脇へ退避する: 復元ファイルへ
      再生すると復元前状態が蘇る。削除でなく退避にすることで、
      復元後検証に失敗した場合に旧DB＋WALへ戻せる。
-     ------------------ */
+   */
   const aside = `${target}.pre-restore-wal-${process.pid}-${randomUUID().slice(0, 8)}`;
   const moved: [string, string][] = [];
   try {
@@ -421,9 +384,7 @@ export function restoreDb(
     return {targetPath: target, report: restored, safetyCopyPath};
   } catch (err) {
     /*
-     * ------------------
-     * 検証失敗時は安全コピーとWALから旧状態へ戻す
-     * ------------------
+     * 🚨 検証失敗時は安全コピーとWALから旧状態へ戻す
      */
     rmSync(tmp, {force: true});
     if (safetyCopyPath && existsSync(safetyCopyPath)) {
@@ -438,9 +399,7 @@ export function restoreDb(
 }
 
 /**
- * ------------------
- * 復元ドリルの結果。復元後に見えるイベント数と配信待ちジョブの残存確認を含む。
- * ------------------
+ * 📡 復元ドリルの結果。復元後に見えるイベント数と配信待ちジョブの残存確認を含む。
  */
 export interface DrillResult {
   backupPath: string;
@@ -452,11 +411,9 @@ export interface DrillResult {
 }
 
 /**
- * -----------------------------------------------------------------
- * スクラッチディレクトリに対する復元訓練: バックアップ -> 検証 ->
+ * 📡 スクラッチディレクトリに対する復元訓練: バックアップ -> 検証 ->
  * 復元 -> 実Storeで開く（マイグレーション実行）-> 保留中配信ジョブが
  * 再オープン後も残ることを確認（再起動復旧）。ソースDBは読むだけ。
- * -----------------------------------------------------------------
  */
 export function restoreDrill(sourcePath: string, workDir: string): DrillResult {
   const dir = resolve(workDir);

@@ -10,11 +10,10 @@ import {resolvePublicPolicy} from './public-policy.ts';
 
 const silent = createLogger('test', () => {});
 
-/* ------------------
-   公開API応答のうち、このテストが検証する項目だけを型付けする。
+/* 🧪 公開API応答のうち、このテストが検証する項目だけを型付けする。
    anyで受けるとフィールド名のタイプミスを検出できないため、
    検証対象は明示し、それ以外は未知キーとして許容する。
-   ------------------ */
+ */
 interface ApiItem {
   id: string;
   kind: string;
@@ -106,16 +105,12 @@ async function getJson(
 }
 
 describe('public policy table (source class x surface)', () => {
-  // ---------------------------------------------------------------
-  // 全セル: 既定公開、opt-in（内部既定）、明示公開されたopt-in、
+  // ⚙️ 全セル: 既定公開、opt-in（内部既定）、明示公開されたopt-in、
   // 明示的に内部化された公開、ダミー。
-  // ---------------------------------------------------------------
   const cases: {
     name: string;
     env: Record<string, string>;
-    // ------------------
-    // 匿名で見えるイベントタイトル
-    // ------------------
+    // 💡 匿名で見えるイベントタイトル
     publicIds: string[];
   }[] = [
     {name: 'defaults', env: {}, publicIds: ['M6.0 X', '緊急地震速報 千葉県沖']},
@@ -148,9 +143,7 @@ describe('public policy table (source class x surface)', () => {
         expect(body.items.map(i => i.title).sort()).toEqual(
           [...c.publicIds].sort(),
         );
-        // ------------------
-        // 管理者は常に全てをマスクなしで見る。
-        // ------------------
+        // 💡 管理者は常に全てをマスクなしで見る。
         const admin = await getJson(app, path, ADMIN);
         expect(admin.body.items.length).toBe(4);
         expect(
@@ -166,9 +159,7 @@ describe('public policy table (source class x surface)', () => {
         c.env.ATLAS_INTERNAL_SOURCES !== 'usgs',
       );
       expect(sourceIds.includes('dummy')).toBe(false);
-      // ------------------
-      // 速報画像も同じポリシーに従う。
-      // ------------------
+      // 🖼️ 速報画像も同じポリシーに従う。
       const img = async (id: string, headers = {}) =>
         app.handle(
           new Request(`http://x/api/v1/events/${id}/image.svg`, {headers}),
@@ -200,9 +191,7 @@ describe('public policy table (source class x surface)', () => {
     expect(item.longitude).toBeNull();
     expect(item.severity).toBe('high');
     expect(item.source.displayName).toContain('Wolfx');
-    // ------------------
-    // EEW summaryマスキングは値ステータスのメタデータも隠す。
-    // ------------------
+    // 🌋 EEW summaryマスキングは値ステータスのメタデータも隠す。
     expect(item.reviewStatus).toBeNull();
     expect(item.magnitudeType).toBeNull();
     store.close();
@@ -215,9 +204,7 @@ describe('public policy table (source class x surface)', () => {
     expect(item.reviewStatus).toBe('reviewed');
     expect(item.magnitudeType).toBe('mb');
     expect(item.sourceUpdatedAt).toBe('2026-12-12T09:42:45Z');
-    // ------------------
-    // 生ソースステータス／メタデータは管理者専用のまま。
-    // ------------------
+    // 📥 生ソースステータス／メタデータは管理者専用のまま。
     expect(item.sourceStatus).toBeUndefined();
     expect(item.metadata).toBeUndefined();
     store.close();
@@ -321,18 +308,14 @@ describe('public API: CORS / cache / rate limit', () => {
       );
       expect(weak.status).toBe(304);
     }
-    // ------------------
-    // 管理応答はno-storeのままで共有キャッシュETagを持たない。
-    // ------------------
+    // ⚡ 管理応答はno-storeのままで共有キャッシュETagを持たない。
     const admin = await app.handle(
       new Request('http://x/api/v1/events', {
         headers: ADMIN,
       }),
     );
     expect(admin.headers.get('cache-control')).toBe('no-store');
-    // ------------------
-    // 本文が変わればETagも変わる。
-    // ------------------
+    // 💡 本文が変わればETagも変わる。
     const before = (
       await app.handle(new Request('http://x/api/v1/events'))
     ).headers.get('etag');
@@ -367,9 +350,7 @@ describe('public API: CORS / cache / rate limit', () => {
     );
     expect(limited.status).toBe(429);
     expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0);
-    // ------------------
-    // 別IPと認証済み呼び出し元は影響を受けない。
-    // ------------------
+    // 🔐 別IPと認証済み呼び出し元は影響を受けない。
     expect(
       (await app.handle(new Request('http://x/api/v1/events'), '203.0.113.2'))
         .status,
@@ -384,9 +365,7 @@ describe('public API: CORS / cache / rate limit', () => {
         )
       ).status,
     ).toBe(200);
-    // ------------------
-    // 管理面はレート制限されない。
-    // ------------------
+    // 💡 管理面はレート制限されない。
     expect(
       (
         await app.handle(
@@ -547,10 +526,9 @@ describe('SSE replay', () => {
   });
 
   test('live burst over 1000 frames in one tick is delivered in order', async () => {
-    /* ------------------
-       取り込みの同期バーストで未読が100件を超えても切断されず、
+    /* 🔌 取り込みの同期バーストで未読が100件を超えても切断されず、
        全件が順序どおり届くこと（互換API側と同じ滞留管理）。
-       ------------------ */
+     */
     const {store, app} = setup();
     const res = await app.handle(new Request('http://x/api/v1/stream'));
     const reader = res.body!.getReader();
@@ -573,9 +551,7 @@ describe('SSE replay', () => {
       }
       expect(text).toContain('connected');
       /*
-       * ------------------
-       * awaitを挟まない同期バーストで1,500件を発行する
-       * ------------------
+       * 💡 awaitを挟まない同期バーストで1,500件を発行する
        */
       for (let i = 0; i < 1500; i++) app.hub.publish('event', {n: i});
       for (let i = 0; i < 500 && !text.includes('"n":1499'); i++) {
@@ -603,15 +579,11 @@ describe('SSE replay', () => {
       expect(new TextDecoder().decode(first.value)).toContain('connected');
       expect(app.hub.size).toBe(1);
       /*
-       * ------------------
-       * ここから読まずに滞留だけを積む
-       * ------------------
+       * 💡 ここから読まずに滞留だけを積む
        */
       for (let i = 0; i < 150; i++) app.hub.publish('event', {n: i});
       /*
-       * ------------------
-       * 猶予を過ぎても排出が進まない接続は終了している
-       * ------------------
+       * 🚀 猶予を過ぎても排出が進まない接続は終了している
        */
       for (let i = 0; i < 500 && app.hub.size !== 0; i++) {
         await new Promise(r => setTimeout(r, 10));
@@ -660,10 +632,8 @@ describe('cross-route incident dedup on the public surface', () => {
       magnitude: 6.1,
       occurredAt: '2026-12-12T00:00:06.000Z',
     } as never);
-    // -----------------------------------------------------------
-    // bmkgは既定で内部専用: 事象には加わるが、公開ソース一覧に
+    // ⚙️ bmkgは既定で内部専用: 事象には加わるが、公開ソース一覧に
     // 現れてはならない。
-    // -----------------------------------------------------------
     store.upsertEvent({
       ...base,
       sourceId: 'bmkg',

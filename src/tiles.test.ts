@@ -12,9 +12,7 @@ import {
 import {createApp} from './app.ts';
 import {handleTileRequest, isValidTileCoord, TileSource} from './tiles.ts';
 
-// ------------------
-// このテスト用に生成した1x1透明PNG（第三者データなし）。
-// ------------------
+// 🧪 このテスト用に生成した1x1透明PNG（第三者データなし）。
 const PNG_1PX = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=',
   'base64',
@@ -46,9 +44,7 @@ function fixtureMbtiles(): string {
   meta.run('attribution', 'Fixture attribution');
   meta.run('minzoom', '5');
   meta.run('maxzoom', '14');
-  // ------------------
-  // XYZ 5/27/12はTMS行 2^5-1-12 = 19。
-  // ------------------
+  // 💡 XYZ 5/27/12はTMS行 2^5-1-12 = 19。
   db.prepare('INSERT INTO tiles VALUES (?, ?, ?, ?)').run(5, 27, 19, PNG_1PX);
   db.close();
   return path;
@@ -78,14 +74,10 @@ describe('self-hosted tile source', () => {
       maxZoom: 14,
     });
     expect(source.get(5, 27, 12)?.contentType).toBe('image/png');
-    // ------------------
-    // TMS行自体がXYZとして到達可能であってはならない。
-    // ------------------
+    // 💡 TMS行自体がXYZとして到達可能であってはならない。
     expect(source.get(5, 27, 19)).toBeNull();
     source.close();
-    // ------------------
-    // 帰属表示の上書きがメタデータに勝つ。
-    // ------------------
+    // 📄 帰属表示の上書きがメタデータに勝つ。
     const overridden = new TileSource(fixtureMbtiles(), 'Override');
     expect(overridden.info.attribution).toBe('Override');
     overridden.close();
@@ -134,29 +126,17 @@ describe('self-hosted tile source', () => {
     expect(cached.status).toBe(304);
 
     for (const path of [
-      // ------------------
-      // 存在しないタイル
-      // ------------------
+      // 🗺️ 存在しないタイル
       '/tiles/5/27/99.png',
-      // ------------------
-      // 範囲外
-      // ------------------
+      // 💡 範囲外
       '/tiles/5/99/12.png',
-      // ------------------
-      // トラバーサル
-      // ------------------
+      // 💡 トラバーサル
       '/tiles/../etc/passwd',
-      // ------------------
-      // トラバーサル
-      // ------------------
+      // 💡 トラバーサル
       '/tiles/5/27/../../secret',
-      // ------------------
-      // 未対応拡張子
-      // ------------------
+      // 💡 未対応拡張子
       '/tiles/5/27/12.gif',
-      // ------------------
-      // ゴミ
-      // ------------------
+      // 💡 ゴミ
       '/tiles/abc',
     ]) {
       expect(handleTileRequest(source, path, req(path))!.status).toBe(404);
@@ -175,9 +155,7 @@ describe('self-hosted tile source', () => {
     const dir = fixtureDir();
     const store = new Store(':memory:');
     const config = parseConfig({ATLAS_MAP_TILE_SOURCE: dir});
-    // ------------------
-    // ソースを設定するとそれが既定レイヤーになる。
-    // ------------------
+    // ⚙️ ソースを設定するとそれが既定レイヤーになる。
     expect(config.mapTileLayer).toBe('self-hosted');
     const app = createApp({
       store,

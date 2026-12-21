@@ -4,8 +4,7 @@ import {join, resolve, sep} from 'node:path';
 import {SqliteDatabase} from '@atlas-earth-signal/earth-signal-core';
 
 /**
- * ------------------------------------------------------------------
- * 自前ホスト地図タイル。ATLASサーバー自身が配信し、コンソール地図が
+ * 🔐 自前ホスト地図タイル。ATLASサーバー自身が配信し、コンソール地図が
  * タイル提供元へ連絡せず完全にオフライン／LANで動くようにする。
  *
  * 対応ソース（ATLAS_MAP_TILE_SOURCEから自動検出）:
@@ -22,7 +21,6 @@ import {SqliteDatabase} from '@atlas-earth-signal/earth-signal-core';
  *
  * タイルはコンソール自体や/api/v1/console-configと同様に無認証配信される:
  * コンソールへ到達できる誰に見せてもよいタイル以外を指さないこと。
- * ------------------------------------------------------------------
  */
 
 export interface TileSourceInfo {
@@ -34,9 +32,7 @@ export interface TileSourceInfo {
 }
 
 /**
- * ------------------
- * タイル1件の取得結果。本文バイト・Content-Type・ETagを持つ。
- * ------------------
+ * 🗺️ タイル1件の取得結果。本文バイト・Content-Type・ETagを持つ。
  */
 export interface TileResult {
   bytes: Uint8Array;
@@ -53,16 +49,12 @@ const CONTENT_TYPES: Record<string, string> = {
 
 const MAX_ZOOM = 22;
 /*
- * ------------------
- * タイル1件のサイズ上限（巨大ファイルの全量読み防止）
- * ------------------
+ * 🗺️ タイル1件のサイズ上限（巨大ファイルの全量読み防止）
  */
 const MAX_TILE_BYTES = 8 * 1024 * 1024;
 
 /**
- * ------------------
- * XYZタイル座標が範囲内か。ズーム上限とx／yの範囲を検証する。
- * ------------------
+ * 🗺️ XYZタイル座標が範囲内か。ズーム上限とx／yの範囲を検証する。
  */
 export function isValidTileCoord(z: number, x: number, y: number): boolean {
   return (
@@ -83,9 +75,7 @@ function etagFor(bytes: Uint8Array): string {
 }
 
 /**
- * ------------------
- * 自前ホストタイルの読み取り元。XYZディレクトリとMBTilesの両方を開ける。
- * ------------------
+ * 🗺️ 自前ホストタイルの読み取り元。XYZディレクトリとMBTilesの両方を開ける。
  */
 export class TileSource {
   readonly info: TileSourceInfo;
@@ -93,11 +83,9 @@ export class TileSource {
   private readonly db: SqliteDatabase | null;
 
   /**
-   * -----------------------------------------------------------------
-   * タイルソースを開く。パスが欠けているか使用可能なタイルソースでない場合、
+   * 🗺️ タイルソースを開く。パスが欠けているか使用可能なタイルソースでない場合、
    * 運用者が読めるメッセージで投げる（黙って空白の地図にせず起動時に
    * 即座に失敗させる）。
-   * -----------------------------------------------------------------
    */
   constructor(path: string, attributionOverride?: string | null) {
     if (!existsSync(path)) {
@@ -109,9 +97,7 @@ export class TileSource {
     const st = statSync(path);
     if (st.isDirectory()) {
       /*
-       * ------------------
-       * ルート自体の実パスを基準にする（symlink先は許可）
-       * ------------------
+       * 📁 ルート自体の実パスを基準にする（symlink先は許可）
        */
       this.root = realpathSync(path);
       this.db = null;
@@ -150,10 +136,9 @@ export class TileSource {
           'MBTilesファイルかタイルディレクトリを指定してください。',
       );
     }
-    /* ------------------
-       必要カラムが無いtilesビュー／テーブルは、取得時の例外でなく
+    /* 🗄️ 必要カラムが無いtilesビュー／テーブルは、取得時の例外でなく
        起動時エラーにする。
-       ------------------ */
+     */
     const columns = (
       db.prepare('PRAGMA table_info(tiles)').all() as {name: string}[]
     ).map(c => c.name);
@@ -209,16 +194,12 @@ export class TileSource {
   }
 
   /**
-   * ------------------
-   * XYZタイル1件を取得する。存在しない／不正ならnull。
-   * ------------------
+   * 🗺️ XYZタイル1件を取得する。存在しない／不正ならnull。
    */
   get(z: number, x: number, y: number): TileResult | null {
     if (!isValidTileCoord(z, x, y)) return null;
     if (this.db) {
-      // ------------------
-      // MBTilesはTMS行を保存する: tile_rowはXYZのyに対して反転している。
-      // ------------------
+      // 📁 MBTilesはTMS行を保存する: tile_rowはXYZのyに対して反転している。
       const tmsY = 2 ** z - 1 - y;
       const row = this.db
         .prepare(
@@ -234,12 +215,10 @@ export class TileSource {
         etag: etagFor(bytes),
       };
     }
-    // ----------------------------------------------------------------
-    // ディレクトリソース。座標は検証済み整数だが、タイルファイルや
+    // 🔐 ディレクトリソース。座標は検証済み整数だが、タイルファイルや
     // サブディレクトリがシンボリックリンクだとルート外を読めてしまう。
     // 無認証配信のため、実パスがルート配下の場合だけ配信する
     // （ルート自体がsymlinkなのは許可。内部の外部symlinkは不可）。
-    // ----------------------------------------------------------------
     for (const ext of ['png', 'jpg', 'jpeg', 'webp']) {
       const candidate = resolve(
         join(this.root, String(z), String(x), `${y}.${ext}`),
@@ -270,10 +249,8 @@ export class TileSource {
 }
 
 /**
- * -------------------------------------------------------------
- * タイルリクエストを配信する: GET /tiles/{z}/{x}/{y}[.png|.jpg|.webp]
+ * 🗺️ タイルリクエストを配信する: GET /tiles/{z}/{x}/{y}[.png|.jpg|.webp]
  * パスがタイルパスで全くない場合はnullを返す。
- * -------------------------------------------------------------
  */
 export function handleTileRequest(
   source: TileSource | null,
@@ -284,10 +261,8 @@ export function handleTileRequest(
     /^\/tiles\/(\d+)\/(\d+)\/(\d+)(?:\.(?:png|jpe?g|webp))?$/,
   );
   if (!match) {
-    // --------------------------------------------------------------
-    // /tiles/配下のそれ以外（URL正規化を生き残ったトラバーサル試行を含む）は
+    // 📁 /tiles/配下のそれ以外（URL正規化を生き残ったトラバーサル試行を含む）は
     // 素の404であり、決してファイル読み取りにしない。
-    // --------------------------------------------------------------
     return path.startsWith('/tiles/')
       ? new Response(
           'タイルが見つかりません。ズームと座標を確認してください。',
@@ -327,9 +302,7 @@ export function handleTileRequest(
   const headers = {
     'Content-Type': tile.contentType,
     ETag: tile.etag,
-    // ------------------
-    // タイルは滅多に変わらない。ブラウザに1日キャッシュさせ再検証させる。
-    // ------------------
+    // 🗺️ タイルは滅多に変わらない。ブラウザに1日キャッシュさせ再検証させる。
     'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800',
     'X-Content-Type-Options': 'nosniff',
   };

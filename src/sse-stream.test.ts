@@ -1,12 +1,9 @@
-/* ==============================
-   SSE滞留キューのテスト
-   ============================== */
-/* ------------------
-   同期バースト（同一tickで数千件）で切断されず全件順序どおり
+/* 🧪 SSE滞留キューのテスト */
+/* ⚡ 同期バースト（同一tickで数千件）で切断されず全件順序どおり
    届くこと、読まない受信者は猶予後に切断されること、ハード
    上限でメモリが有界であること、ハートビートが滞留を圧迫
    しないことを固定する。
-   ------------------ */
+ */
 import {describe, test} from 'node:test';
 import {expect} from 'expect';
 import {
@@ -19,10 +16,9 @@ import {
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 const decode = (bytes: Uint8Array | undefined) =>
   bytes === undefined ? undefined : new TextDecoder().decode(bytes);
-/* ------------------
-   条件成立まで待つ。全テスト並行実行時はタイマーが大きく遅れる
+/* 🧪 条件成立まで待つ。全テスト並行実行時はタイマーが大きく遅れる
    ため、固定時間のsleepで判定時刻を決め打ちしない。
-   ------------------ */
+ */
 const waitFor = async (predicate: () => boolean): Promise<void> => {
   for (let i = 0; i < 500 && !predicate(); i++) await sleep(10);
   expect(predicate()).toBe(true);
@@ -33,9 +29,7 @@ describe('SseFrameQueue', () => {
     let stalls = 0;
     const queue = new SseFrameQueue({onStall: () => stalls++});
     /*
-     * ------------------
-     * pullが回らない同一tickで1,500件を一括投入する
-     * ------------------
+     * 💡 pullが回らない同一tickで1,500件を一括投入する
      */
     for (let i = 0; i < 1500; i++) queue.push(`event: x\ndata: ${i}\n\n`);
     expect(queue.length).toBe(1500);
@@ -66,9 +60,7 @@ describe('SseFrameQueue', () => {
     byFrames.push('c');
     expect(() => byFrames.push('d')).toThrow();
     /*
-     * ------------------
-     * 拒否されたフレームは投入されていない
-     * ------------------
+     * 💡 拒否されたフレームは投入されていない
      */
     expect(byFrames.length).toBe(3);
     byFrames.dispose();
@@ -85,9 +77,7 @@ describe('SseFrameQueue', () => {
     byBytes.dispose();
 
     /*
-     * ------------------
-     * 既定のハード上限は実測最大バーストより十分大きい
-     * ------------------
+     * ⚙️ 既定のハード上限は実測最大バーストより十分大きい
      */
     expect(SSE_HARD_FRAME_LIMIT).toBeGreaterThan(3091);
     expect(SSE_HARD_BYTE_LIMIT).toBeGreaterThan(1024 * 1024);
@@ -137,9 +127,7 @@ describe('SseFrameQueue', () => {
 
   test('small backlog with no draining is also stalled', async () => {
     /*
-     * ------------------
-     * ソフト上限以下でも読まない接続は有界に終了する
-     * ------------------
+     * 🚀 ソフト上限以下でも読まない接続は有界に終了する
      */
     let stalls = 0;
     const queue = new SseFrameQueue({
@@ -150,9 +138,7 @@ describe('SseFrameQueue', () => {
     queue.push('frame-0');
     queue.push('frame-1');
     /*
-     * ------------------
-     * 上限以下は無排出判定10回（猶予30ms×10）で切断
-     * ------------------
+     * ✅ 上限以下は無排出判定10回（猶予30ms×10）で切断
      */
     await sleep(150);
     expect(stalls).toBe(0);
@@ -160,9 +146,7 @@ describe('SseFrameQueue', () => {
     queue.dispose();
 
     /*
-     * ------------------
-     * ハートビート1件だけが読まれない場合も同様
-     * ------------------
+     * 💡 ハートビート1件だけが読まれない場合も同様
      */
     let heartbeatStalls = 0;
     const idle = new SseFrameQueue({
@@ -183,17 +167,13 @@ describe('SseFrameQueue', () => {
     });
     for (let i = 0; i < 100; i++) queue.push(`frame-${i}`);
     /*
-     * ------------------
-     * ソフト上限分以上を排出したので猶予が延長される
-     * ------------------
+     * 💡 ソフト上限分以上を排出したので猶予が延長される
      */
     for (let i = 0; i < 15; i++) queue.shift();
     await sleep(70);
     expect(stalls).toBe(0);
     /*
-     * ------------------
-     * その後排出が止まれば次の猶予満了で切断される
-     * ------------------
+     * 💡 その後排出が止まれば次の猶予満了で切断される
      */
     await waitFor(() => stalls === 1);
     queue.dispose();

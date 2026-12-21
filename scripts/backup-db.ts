@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 /**
- * ------------------------------------------------------------------
- * ATLASデータベースのオンラインバックアップ（サーバー稼働中でも安全）。
+ * 🗄️ ATLASデータベースのオンラインバックアップ（サーバー稼働中でも安全）。
  *
  *   node scripts/backup-db.ts [--db ./atlas.db] [--out <file|dir>]
  *
@@ -9,7 +8,6 @@
  * と.manifest.jsonサイドカー（sha256、スキーマ版、テーブル件数）。
  * VACUUM INTOを使うためWAL内容も一貫して含まれる。サーバー稼働中に
  * atlas.dbだけをコピーしては決してならない。
- * ------------------------------------------------------------------
  */
 import {statSync} from 'node:fs';
 import {join} from 'node:path';
@@ -45,10 +43,8 @@ let out = parsed.values.get('--out') ?? join('./backups', defaultBackupName());
 try {
   if (statSync(out).isDirectory()) out = join(out, defaultBackupName());
 } catch {
-  // --------------------------------------------------------------
-  // まだ存在しない: .db接尾辞のないパスは作成すべきディレクトリで、
+  // 📁 まだ存在しない: .db接尾辞のないパスは作成すべきディレクトリで、
   // そうでなければバックアップファイル自体である。
-  // --------------------------------------------------------------
   if (!out.endsWith('.db')) out = join(out, defaultBackupName());
 }
 

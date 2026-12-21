@@ -13,8 +13,7 @@ import {
 } from '@atlas-earth-signal/earth-signal-delivery';
 
 /**
- * -----------------------------------------------------------------
- * 面ごとの公開ポリシー: 無認証の公開面（公開DTO、SSE、速報画像、
+ * 🔐 面ごとの公開ポリシー: 無認証の公開面（公開DTO、SSE、速報画像、
  * コンソールの匿名表示、botコマンド返信）が、どのソースとどのEEW詳細を
  * 表示してよいか。
  *
@@ -37,35 +36,27 @@ import {
  *   full    = 保存形式のまま。有効な全EEW中継について必要な再配布許可を
  *             持つ運用者のみ
  * 認証済み（viewer以上）呼び出し元は常に全てを見る。
- * -----------------------------------------------------------------
  */
 export interface PublicPolicy {
   eewMode: AtlasConfig['publicEew'];
   isPublicSource(sourceId: string): boolean;
   /**
-   * ------------------
-   * 公開面から隠れる全カタログid。
-   * ------------------
+   * 💡 公開面から隠れる全カタログid。
    */
   internalSourceIds(): string[];
   /**
-   * -------------------------------------------------------------
-   * 公開面が表示してよい形のイベント。表示してはならない場合（内部ソース、
+   * 🌋 公開面が表示してよい形のイベント。表示してはならない場合（内部ソース、
    * またはmode=offのEEW）はnull。
-   * -------------------------------------------------------------
    */
   maskEvent(event: AtlasEvent): AtlasEvent | null;
 }
 
-/* ------------------
-   EEW summaryマスク。表示に必要なものを残し、データペイロード
+/* 🌋 EEW summaryマスク。表示に必要なものを残し、データペイロード
    （本文・マグニチュード・深さ・座標・内部id）を落とす。
    公開面と互換クライアント面（eewMode=summary）で共用する。
-   ------------------ */
+ */
 /**
- * ------------------
- * EEWをsummary表示用にマスクする。
- * ------------------
+ * 🌋 EEWをsummary表示用にマスクする。
  */
 export function maskEewSummary(event: AtlasEvent): AtlasEvent {
   return {
@@ -78,10 +69,8 @@ export function maskEewSummary(event: AtlasEvent): AtlasEvent {
     longitude: null,
     externalId: null,
     /*
-     * ------------------
-     * 取消・警報／予報・最終報の区分だけは安全な列挙値として
+     * 🌦️ 取消・警報／予報・最終報の区分だけは安全な列挙値として
      * 残す。取消後も全画面表示が続く事故を防ぐため。
-     * ------------------
      */
     metadata: {
       eewState:
@@ -93,11 +82,10 @@ export function maskEewSummary(event: AtlasEvent): AtlasEvent {
               ? 'warning'
               : 'forecast',
     },
-    /* ------------------
-           経路横断の内部情報も落とす。maskEventの利用先はDTO以外
+    /* 🖼️ 経路横断の内部情報も落とす。maskEventの利用先はDTO以外
            （bot返信・画像描画）にもあり、内部ソースidや事象idを
            残すとそちらから漏れる。
-           ------------------ */
+     */
     fingerprint: '',
     incidentId: null,
     incidentPrimary: false,
@@ -107,9 +95,7 @@ export function maskEewSummary(event: AtlasEvent): AtlasEvent {
 }
 
 /**
- * ------------------
- * 設定から公開面ポリシーを決める。どの情報源を無認証で見せるかの単一の判定元。
- * ------------------
+ * 🔐 設定から公開面ポリシーを決める。どの情報源を無認証で見せるかの単一の判定元。
  */
 export function resolvePublicPolicy(
   config: Pick<AtlasConfig, 'publicSources' | 'internalSources' | 'publicEew'>,
@@ -136,9 +122,7 @@ export function resolvePublicPolicy(
 }
 
 /**
- * ------------------
- * カタログ既定＋EEW summaryのポリシー（env上書きなし）。
- * ------------------
+ * 🌋 カタログ既定＋EEW summaryのポリシー（env上書きなし）。
  */
 export const DEFAULT_PUBLIC_POLICY: PublicPolicy = resolvePublicPolicy({
   publicSources: [],
@@ -147,12 +131,10 @@ export const DEFAULT_PUBLIC_POLICY: PublicPolicy = resolvePublicPolicy({
 });
 
 /**
- * ----------------------------------------------------------------
- * 公開DTO: 内部id、エンドポイント、エラー、認証情報状態を含まない。
+ * 🔐 公開DTO: 内部id、エンドポイント、エラー、認証情報状態を含まない。
  * このDTO自体がpolicy.maskEventを強制するため、呼び出し元が
  * マスクを忘れても内部ソース／EEW-offはnullになり、
  * EEW summaryはマスク済みの形で出る。
- * ----------------------------------------------------------------
  */
 export function publicEventDto(
   input: AtlasEvent,
@@ -170,22 +152,18 @@ export function publicEventDto(
     severity: e.severity,
     status: e.status,
     magnitude: e.magnitude,
-    // ------------------------------------------------------------
-    // 値の確定度は表示メタデータで公開面でも安全。EEW summaryマスキングが
+    // 🌋 値の確定度は表示メタデータで公開面でも安全。EEW summaryマスキングが
     // 先にメタデータを消すため、そこではnullになる。生ソースステータスは
     // 管理者専用のまま。
-    // ------------------------------------------------------------
     magnitudeType: magnitudeTypeOf(e.metadata),
     reviewStatus: reviewStatusOf(e.metadata),
     sourceUpdatedAt:
       typeof e.metadata?.sourceUpdatedAt === 'string'
         ? e.metadata.sourceUpdatedAt
         : null,
-    // ------------------------------------------------------------
-    // 観測点別震度・津波区分・最大震度は表示用に公開する。
+    // 🌋 観測点別震度・津波区分・最大震度は表示用に公開する。
     // EEW summaryマスキングが先にメタデータを消すため、そこでは
     // 空/nullになる（EEWデータ再配布制限を維持）。
-    // ------------------------------------------------------------
     maxIntensity: (() => {
       const intensity = maxIntensityOf(e);
       return intensity ? INTENSITY_LABELS[intensity] : null;
@@ -218,11 +196,9 @@ export function publicEventDto(
             coverageNote: meta.coverageNote,
           }
         : null,
-    // ------------------------------------------------------------
-    // 経路横断事象のメンバー、公開経路のみ、経路で重複排除。内部メンバーは
+    // 💡 経路横断事象のメンバー、公開経路のみ、経路で重複排除。内部メンバーは
     // ここでは、報告がなかったのと全く同じく見えない。内部idは漏れない。
     // （漏洩なし）
-    // ------------------------------------------------------------
     sources: [
       ...new Map(
         (e.sources ?? [])

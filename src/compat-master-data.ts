@@ -1,12 +1,8 @@
-/* ==============================
-   互換マスターデータ定義
-   ============================== */
+/* 📋 互換マスターデータ定義 */
 import type {Obj} from './compat-dto.ts';
 
 /**
- * ------------------
- * 互換マスター1データセットの定義。名前・取得元・内部専用かどうかを持つ。
- * ------------------
+ * 📋 互換マスター1データセットの定義。名前・取得元・内部専用かどうかを持つ。
  */
 export interface MasterDataset {
   name: string;
@@ -15,9 +11,7 @@ export interface MasterDataset {
   internalByDefault: boolean;
 }
 /**
- * ------------------
- * 互換APIが配信するマスターデータセットの全定義。
- * ------------------
+ * 📡 互換APIが配信するマスターデータセットの全定義。
  */
 export const MASTER_DATASETS: readonly MasterDataset[] = [
   {
@@ -136,27 +130,20 @@ export const MASTER_DATASETS: readonly MasterDataset[] = [
   },
 ];
 /**
- * ------------------
- * マスターデータセットを名前で引くための索引。
- * ------------------
+ * 📋 マスターデータセットを名前で引くための索引。
  */
 export const MASTER_BY_NAME = new Map(MASTER_DATASETS.map(d => [d.name, d]));
 
 /*
- * ------------------
- * 47地点表
- * ------------------
+ * 💡 47地点表
  */
-/* ------------------
-   JMA予報官署コード付き都道府県庁所在地で、forecast-compare
+/* 📁 JMA予報官署コード付き都道府県庁所在地で、forecast-compare
    クライアントが検証する順序。マスターディレクトリの運用者ファイル
    forecast-capitals.json（city/office/lat/lonの47件）が、
    クライアント表と食い違う場合にこの表を上書きする。
-   ------------------ */
+ */
 /**
- * ------------------
- * 予報比較の対象都市。緯度・経度と表示名を持つ。
- * ------------------
+ * 🗺️ 予報比較の対象都市。緯度・経度と表示名を持つ。
  */
 export interface ForecastCapital {
   city: string;
@@ -165,9 +152,7 @@ export interface ForecastCapital {
   lon: number;
 }
 /**
- * ------------------
- * 予報比較（forecast-compare）の対象都市一覧。
- * ------------------
+ * 📋 予報比較（forecast-compare）の対象都市一覧。
  */
 export const FORECAST_CAPITALS: readonly ForecastCapital[] = [
   {city: '札幌', office: '016000', lat: 43.06, lon: 141.35},
@@ -219,9 +204,7 @@ export const FORECAST_CAPITALS: readonly ForecastCapital[] = [
   {city: '那覇', office: '471000', lat: 26.21, lon: 127.68},
 ];
 /**
- * ------------------
- * 予報比較で使う気象モデル名の一覧。
- * ------------------
+ * 🌦️ 予報比較で使う気象モデル名の一覧。
  */
 export const COMPARE_MODELS = [
   'ecmwf_ifs025',
@@ -229,22 +212,16 @@ export const COMPARE_MODELS = [
   'jma_seamless',
 ] as const;
 /**
- * ------------------
- * 予報比較で使える気象モデル名。
- * ------------------
+ * 🌦️ 予報比較で使える気象モデル名。
  */
 export type CompareModel = (typeof COMPARE_MODELS)[number];
 /**
- * ------------------
- * 予報比較の1日分（対象日と前日）の組。欠ける場合はnull。
- * ------------------
+ * 💡 予報比較の1日分（対象日と前日）の組。欠ける場合はnull。
  */
 export type DayPair = [Obj, Obj] | null;
 
 /**
- * ------------------
- * 実行時に取得するマスター（アメダス等）のキャッシュ1件分。
- * ------------------
+ * ⚡ 実行時に取得するマスター（アメダス等）のキャッシュ1件分。
  */
 export interface RuntimeCache {
   body: string;

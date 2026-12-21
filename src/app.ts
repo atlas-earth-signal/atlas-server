@@ -71,11 +71,10 @@ import {
 
 export {publicEventDto, resolvePublicPolicy, type PublicPolicy};
 
-/* ------------------
-   静的コンソール配信のContent-Type。拡張子で判定し、未知の
+/* 📡 静的コンソール配信のContent-Type。拡張子で判定し、未知の
    拡張子はapplication/octet-streamとして扱う（ブラウザに
    内容推測させないためX-Content-Type-Optionsも併せて付ける）。
-   ------------------ */
+ */
 const STATIC_CONTENT_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -96,21 +95,19 @@ const STATIC_CONTENT_TYPES: Record<string, string> = {
   '.webmanifest': 'application/manifest+json',
 };
 
-/* ------------------
-   配信可能な静的ファイル1件。pathは実パス解決済みで、
+/* 📡 配信可能な静的ファイル1件。pathは実パス解決済みで、
    コンソール配下にあることが確認できている。
-   ------------------ */
+ */
 interface StaticFile {
   path: string;
   size: number;
   mtimeMs: number;
 }
 
-/* ------------------
-   コンソール配下の相対パスを実パスへ解決する。シンボリック
+/* 📡 コンソール配下の相対パスを実パスへ解決する。シンボリック
    リンク経由でコンソール外へ出る場合と、ファイルでない場合は
    nullを返して配信しない。
-   ------------------ */
+ */
 function resolveStaticFile(
   consoleDir: string,
   decoded: string,
@@ -124,18 +121,15 @@ function resolveStaticFile(
     return {path: real, size: stat.size, mtimeMs: stat.mtimeMs};
   } catch {
     /*
-     * ------------------
-     * 無いファイルは呼び出し元のフォールバックへ
-     * ------------------
+     * 📁 無いファイルは呼び出し元のフォールバックへ
      */
     return null;
   }
 }
 
-/* ------------------
-   Rangeヘッダー（単一範囲のみ）を解釈する。不正な指定や
+/* 💡 Rangeヘッダー（単一範囲のみ）を解釈する。不正な指定や
    複数範囲は無視して全体を返し、範囲外だけ416にする。
-   ------------------ */
+ */
 function parseByteRange(
   header: string | null,
   size: number,
@@ -146,9 +140,7 @@ function parseByteRange(
   if (size === 0) return 'unsatisfiable';
   if (match[1] === '') {
     /*
-     * ------------------
-     * 末尾Nバイト指定（bytes=-N）
-     * ------------------
+     * 💡 末尾Nバイト指定（bytes=-N）
      */
     const suffix = Number(match[2]);
     if (suffix === 0) return 'unsatisfiable';
@@ -160,11 +152,10 @@ function parseByteRange(
   return {start, end};
 }
 
-/* ------------------
-   静的ファイル1件をストリームで返す。全量をメモリへ読まず、
+/* 🔌 静的ファイル1件をストリームで返す。全量をメモリへ読まず、
    Range・条件付きリクエスト（ETag／更新時刻）にも応じる。
    HEADではヘッダーだけを返し本文は送らない。
-   ------------------ */
+ */
 function staticFileResponse(
   req: Request,
   file: StaticFile,
@@ -198,10 +189,9 @@ function staticFileResponse(
   ) {
     return new Response(null, {status: 304, headers});
   }
-  /* ------------------
-     If-Rangeが現在のETag／更新時刻と一致しない場合は、古い
+  /* 🕐 If-Rangeが現在のETag／更新時刻と一致しない場合は、古い
      部分応答を継ぎ足させず全体を返し直す。
-     ------------------ */
+   */
   const ifRange = req.headers.get('if-range');
   const rangeApplies =
     ifRange === null ||
@@ -235,32 +225,24 @@ function staticFileResponse(
 }
 
 /**
- * ------------------
- * createAppの依存。ストア・設定・ロガーと、承認解放や遷移通知などの配線先を受け取る。
- * ------------------
+ * 📡 createAppの依存。ストア・設定・ロガーと、承認解放や遷移通知などの配線先を受け取る。
  */
 export interface AppDeps {
   store: Store;
   config: AtlasConfig;
   logger: Logger;
   /**
-   * ------------------
-   * ビルド済みコンソール（index.html＋assets）を含むディレクトリ（あれば）。
-   * ------------------
+   * 📁 ビルド済みコンソール（index.html＋assets）を含むディレクトリ（あれば）。
    */
   consoleDir?: string | null;
   /**
-   * -------------------------------------------------------------
-   * 承認済みリクエストを配信へ解放する（mainがこれを
+   * 📡 承認済みリクエストを配信へ解放する（mainがこれを
    * Delivery.releaseApprovalへ配線する）。監査遷移の後に呼ばれる。
-   * -------------------------------------------------------------
    */
   onApprovalApproved?: (approval: ApprovalRequest, now: Date) => void;
   /**
-   * ----------------------------------------------------------------
-   * apply=trueでの生ペイロード再処理により生じた遷移向けの
+   * 📡 apply=trueでの生ペイロード再処理により生じた遷移向けの
    * 配信＋SSEフック（スケジューラフックと同じ形）。
-   * ----------------------------------------------------------------
    */
   onTransition?: (
     event: AtlasEvent,
@@ -268,34 +250,24 @@ export interface AppDeps {
     ctx: {initialSync: boolean; duplicateOf?: string | null},
   ) => void;
   /**
-   * ------------------
-   * テスト用の時計差し替え。
-   * ------------------
+   * 🧪 テスト用の時計差し替え。
    */
   now?: () => Date;
   /**
-   * ------------------
-   * 自前ホストタイルソースの差し替え（テスト用）。既定では設定パスを開く。
-   * ------------------
+   * 🧪 自前ホストタイルソースの差し替え（テスト用）。既定では設定パスを開く。
    */
   tileSource?: TileSource | null;
   /*
-   * ------------------
-   * 互換マスター実行時取得の差し替え（テスト用）
-   * ------------------
+   * 🧪 互換マスター実行時取得の差し替え（テスト用）
    */
   fetchFn?: typeof fetch;
   forecastPauseMs?: number;
   /*
-   * ------------------
-   * 互換API集約フレーム合流待ちの差し替え（テスト用）
-   * ------------------
+   * 🧪 互換API集約フレーム合流待ちの差し替え（テスト用）
    */
   aggregateCoalesceMs?: number;
   /*
-   * ------------------
-   * SSE滞留の切断猶予の差し替え（テスト用、ミリ秒）
-   * ------------------
+   * 🧪 SSE滞留の切断猶予の差し替え（テスト用、ミリ秒）
    */
   sseStallGraceMs?: number;
 }
@@ -309,16 +281,12 @@ export {
 } from './server-http.ts';
 
 /**
- * ------------------
- * HTTPハンドラ一式を組み立てる。戻り値のhandleをnode:http変換層やテストから直接呼ぶ。
- * ------------------
+ * 🧪 HTTPハンドラ一式を組み立てる。戻り値のhandleをnode:http変換層やテストから直接呼ぶ。
  */
 export function createApp(deps: AppDeps) {
   const {store, config, logger} = deps;
-  // -----------------------------------------------------------
-  // 自前ホストタイル: 起動時に1度開く。設定済みだが使えないソースは、
+  // 🗺️ 自前ホストタイル: 起動時に1度開く。設定済みだが使えないソースは、
   // 黙って空白の地図にせず即座に失敗させる。
-  // -----------------------------------------------------------
   const tileSource =
     deps.tileSource !== undefined
       ? deps.tileSource
@@ -344,9 +312,7 @@ export function createApp(deps: AppDeps) {
   const hub = new EventHub(config.sseReplayBufferSize);
   const policy = resolvePublicPolicy(config);
   /*
-   * ------------------
-   * a2s互換API層（既定無効）
-   * ------------------
+   * 🔌 a2s互換API層（既定無効）
    */
   const compat = new CompatApi({
     store,
@@ -366,13 +332,11 @@ export function createApp(deps: AppDeps) {
   const now = deps.now ?? (() => new Date());
 
   /**
-   * ---------------------------------------------------------------
-   * Bearerトークンまたはx-atlas-tokenから呼び出し元のロールを解決する。
+   * 🔐 Bearerトークンまたはx-atlas-tokenから呼び出し元のロールを解決する。
    * トークンが一切設定されていない場合 = ループバック限定互換モード
    * （設定では非ループバックbindに管理トークンを要求する）:
    * 呼び出し元はadminだが、管理DTOには提示トークンが依然必要で、
    * 公開面は既定で公開のまま保たれる。
-   * ---------------------------------------------------------------
    */
   function resolveRole(req: Request): {role: Role; presented: boolean} {
     const header = req.headers.get('authorization') ?? '';
@@ -394,9 +358,7 @@ export function createApp(deps: AppDeps) {
   }
 
   /**
-   * ------------------
-   * 管理DTO: viewer以上で、かつトークンが提示された場合のみ。
-   * ------------------
+   * 🔐 管理DTO: viewer以上で、かつトークンが提示された場合のみ。
    */
   function wantsAdminDto(req: Request): boolean {
     const {role, presented} = resolveRole(req);
@@ -404,9 +366,7 @@ export function createApp(deps: AppDeps) {
   }
 
   /**
-   * ------------------
-   * ロールゲート: 未認証なら401、認証済みだが不足なら403。
-   * ------------------
+   * 🔐 ロールゲート: 未認証なら401、認証済みだが不足なら403。
    */
   function requireRole(
     req: Request,
@@ -432,15 +392,13 @@ export function createApp(deps: AppDeps) {
   }
 
   /**
-   * ---------------------------------------------------------------
-   * GET /api/v1/events＋/api/v1/archive共通ハンドラ。
+   * 🔐 GET /api/v1/events＋/api/v1/archive共通ハンドラ。
    * フィルタ: kind（単一）／kinds（カンマ一覧）、severity（完全一致）／
    * minSeverity、status、source、from/to（発生期間）、since
    * （最終確認差分取得）、q（アーカイブキーワード）、limit/offset、
    * カーソルページング。公開呼び出し元には公開ポリシーがSQLで適用され
    * （内部ソース／EEW-offを除外）、EEW summaryマスキングも受ける。
    * viewer以上のトークン呼び出し元は全てを受け取る。
-   * ---------------------------------------------------------------
    */
   function handleEventList(
     req: Request,
@@ -542,11 +500,9 @@ export function createApp(deps: AppDeps) {
     }
     const admin = wantsAdminDto(req);
     const sourceId = url.searchParams.get('source') ?? undefined;
-    // --------------------------------------------------------------
-    // 未知／内部ソースで絞る公開呼び出し元には空ページを返し、
+    // 🚨 未知／内部ソースで絞る公開呼び出し元には空ページを返し、
     // どの内部idが存在するかの判定材料にさせない。
     // 管理呼び出し元には黙った空一覧でなくタイプミスエラーを返す。
-    // --------------------------------------------------------------
     if (sourceId && admin && !sourceMeta(sourceId)) {
       return errorJson(
         'VALIDATION_ERROR',
@@ -558,11 +514,9 @@ export function createApp(deps: AppDeps) {
       const empty = {items: [], total: 0, ...paging, nextCursor: null};
       return cachedJson(req, empty, config.publicCacheMaxAgeSec);
     }
-    // ---------------------------------------------------------------
-    // listEvents＋事後フィルタでなくsearchArchiveを使い、隠れた行を
+    // 💡 listEvents＋事後フィルタでなくsearchArchiveを使い、隠れた行を
     // SQLで除外する: LIMIT後の事後フィルタでは公開ページが短くなり、
     // オフセットで可視行を飛ばしていた。
-    // ---------------------------------------------------------------
     const {items, total, nextCursor} = store.searchArchive({
       from: from?.toISOString(),
       to: to?.toISOString(),
@@ -574,10 +528,8 @@ export function createApp(deps: AppDeps) {
       status: status ?? undefined,
       q: q || undefined,
       excludeSourceIds: admin ? undefined : policy.internalSourceIds(),
-      // ----------------------------------------------------------
-      // 公開一覧は経路横断事象ごとに代表1件を示し、認証済み運用者は
+      // 🔐 公開一覧は経路横断事象ごとに代表1件を示し、認証済み運用者は
       // 全メンバーの報告を見る。
-      // ----------------------------------------------------------
       includeDuplicates: admin,
       excludeKinds: !admin && policy.eewMode === 'off' ? ['eew'] : undefined,
       cursor,
@@ -620,10 +572,9 @@ export function createApp(deps: AppDeps) {
     if (config.trustProxy) {
       const xff = req.headers.get('x-forwarded-for');
       const first = xff?.split(',')[0]?.trim();
-      /* ------------------
-         IPらしい形だけをキーにする。任意の巨大文字列を
+      /* 💡 IPらしい形だけをキーにする。任意の巨大文字列を
          レート制限キーにするとMapを圧迫できる。
-         ------------------ */
+       */
       if (first && first.length <= 45 && /^[0-9a-fA-F:.]+$/.test(first))
         return first;
     }
@@ -631,25 +582,22 @@ export function createApp(deps: AppDeps) {
   }
 
   /**
-   * -------------------------------------------------------------
-   * 外側ハンドラ: CORS（許可リストオリジンのみ、プリフライト）と
+   * 📋 外側ハンドラ: CORS（許可リストオリジンのみ、プリフライト）と
    * 公開面レート制限が内側ルータを包む。CORSは呼び出し元オリジンが
    * ATLAS_CORS_ORIGINSに列挙されない限り無効で、許可されない
    * オリジンには単にCORSヘッダーが付かない。
-   * -------------------------------------------------------------
    */
   async function handle(
     req: Request,
     remoteIp?: string | null,
   ): Promise<Response> {
     const url = new URL(req.url);
-    /* ------------------
-       互換面を先に処理する: そのパス（/v1/*、/health）は
+    /* 🔐 互換面を先に処理する: そのパス（/v1/*、/health）は
        コンソール／APIパスと重ならず、独自のBearerトークン認証と
        クライアント別レート制限を持ち、CORSヘッダーを決して
        受け取らない（サーバー側クライアント専用）。無効時は
        パスは通常の404へ抜ける。
-       ------------------ */
+     */
     if (
       compat.enabled &&
       (url.pathname === '/health' || url.pathname.startsWith('/v1/'))
@@ -712,18 +660,14 @@ export function createApp(deps: AppDeps) {
         path === '/healthz' &&
         (req.method === 'GET' || req.method === 'HEAD')
       ) {
-        // ------------------
-        // 意図的に内部構成を何も明かさない。
-        // ------------------
+        // 💡 意図的に内部構成を何も明かさない。
         return json({status: 'ok'});
       }
       if (path === '/api/v1/console-config' && req.method === 'GET') {
-        // ----------------------------------------------------------
-        // 公開安全なコンソール設定のみ（トークン、内部ソースのエンドポイント、
+        // 🔐 公開安全なコンソール設定のみ（トークン、内部ソースのエンドポイント、
         // ファイルシステムパスは含まない）。提供元タイルURLはブラウザが
         // 直接取得し、決してプロキシしない。自前ホストレイヤーは
         // このサーバーが/tiles/で配信する。
-        // ----------------------------------------------------------
         const c = config;
         return cachedJson(
           req,
@@ -747,11 +691,9 @@ export function createApp(deps: AppDeps) {
         );
       }
       if (path === '/api/v1/console-geo' && req.method === 'GET') {
-        // ----------------------------------------------------------
-        // 常時表示モードの震度分布図用に、都道府県形状（Natural Earth、
+        // 🌋 常時表示モードの震度分布図用に、都道府県形状（Natural Earth、
         // パブリックドメイン）をそのまま渡す。コンソールはパッケージ
         // 境界の都合で @atlas-earth-signal/earth-signal-core を直接読めないため、HTTPで配る。
-        // ----------------------------------------------------------
         return cachedJson(
           req,
           {
@@ -768,11 +710,9 @@ export function createApp(deps: AppDeps) {
         return handleEventList(req, url, {keyword: true});
       }
       if (path === '/api/v1/ops/status' && req.method === 'GET') {
-        // -----------------------------------------------------------
-        // 運用者向けヘルス要約: 古い／エラー中のソース、ダイジェストと
+        // 📡 運用者向けヘルス要約: 古い／エラー中のソース、ダイジェストと
         // 承認の滞留、最近の配信失敗、DBサイズ、時計。
         // /healthzはロードバランサ向けの素の生存確認のまま。
-        // -----------------------------------------------------------
         const gate = requireRole(req, 'operator');
         if ('response' in gate) return gate.response;
         return json(buildOpsStatus(store, config, now()));
@@ -804,9 +744,7 @@ export function createApp(deps: AppDeps) {
                 consecutiveFailures: state.consecutiveFailures,
                 lastAttemptAt: state.lastAttemptAt,
                 lastErrorClass: state.lastErrorClass,
-                // ------------------
-                // 保存されたエラーテキストには認証情報を含むURLが埋め込まれ得る。
-                // ------------------
+                // 🔐 保存されたエラーテキストには認証情報を含むURLが埋め込まれ得る。
                 lastError: state.lastError
                   ? redactSensitiveText(state.lastError)
                   : null,
@@ -833,11 +771,9 @@ export function createApp(deps: AppDeps) {
           );
         }
         const includePayload = url.searchParams.get('includePayload') === '1';
-        // -------------------------------------------------------------
-        // ペイロードは既定で省略する: 100ジョブ×全ペイロードは重い応答で、
+        // ⚙️ ペイロードは既定で省略する: 100ジョブ×全ペイロードは重い応答で、
         // 詰まったキューを切り分ける運用者にペイロードが必要なことは稀。
         // ?includePayload=1で明示的に含める。
-        // -------------------------------------------------------------
         const items = store
           .listDeliveries(paging.limit + paging.offset)
           .slice(paging.offset)
@@ -855,10 +791,8 @@ export function createApp(deps: AppDeps) {
       if (path === '/api/v1/delivery-decisions' && req.method === 'GET') {
         const gate = requireRole(req, 'operator');
         if ('response' in gate) return gate.response;
-        // -----------------------------------------------------------
-        // スロットリング／集約監査: 即時、集約、繰越、相殺、破棄の対比と、
+        // 💡 スロットリング／集約監査: 即時、集約、繰越、相殺、破棄の対比と、
         // 保留中ダイジェストのカウンタ。
-        // -----------------------------------------------------------
         const paging = parsePaging(url);
         if (!paging) return errorJson('VALIDATION_ERROR', PAGING_HINT, 400);
         const decision = url.searchParams.get('decision');
@@ -889,11 +823,9 @@ export function createApp(deps: AppDeps) {
           total: store.countDecisions(filters),
           ...paging,
           stats: store.deliveryStats(),
-          // --------------------------------------------------------
-          // `pending`項目一覧はない: ストア読み取りは無制限（保留中ダイジェスト
+          // 🔌 `pending`項目一覧はない: ストア読み取りは無制限（保留中ダイジェスト
           // 全項目）で、このエンドポイントは常に先頭200件しか示さなかった。
           // pendingBuckets＋statsが要約を担う。
-          // --------------------------------------------------------
           pendingBuckets: store.pendingDigestBuckets(),
         });
       }
@@ -973,11 +905,9 @@ export function createApp(deps: AppDeps) {
               approvalId: id,
               error: safeErrorMessage(err),
             });
-            // ----------------------------------------------------------
-            // 承認は既に承認済みとして記録されているため、approveの再試行は
+            // 💡 承認は既に承認済みとして記録されているため、approveの再試行は
             // 409を返し再解放できない。運用者が手動で照合できるようidを
             // 提示する（operations参照）。
-            // ----------------------------------------------------------
             return errorJson(
               'INTERNAL_ERROR',
               `承認は記録されましたが配信への解放に失敗しました（承認ID: ${id}）。` +
@@ -1001,9 +931,7 @@ export function createApp(deps: AppDeps) {
             400,
           );
         }
-        // ------------------
-        // メタデータのみ。生本文はAPIから決して返さない。
-        // ------------------
+        // 🔌 メタデータのみ。生本文はAPIから決して返さない。
         const {items, total} = store.listRawPayloads({sourceId, ...paging});
         return json({items, total, ...paging});
       }
@@ -1060,10 +988,8 @@ export function createApp(deps: AppDeps) {
         try {
           inputs = sanitizeEvents(adapter.parse(payload.body));
         } catch (err) {
-          // -----------------------------------------------------------
-          // パーサメッセージはペイロード断片を引用し得る。運用者向けに
+          // 💡 パーサメッセージはペイロード断片を引用し得る。運用者向けに
           // （秘匿化して）記録し、呼び出し元には汎用的な理由を返す。
-          // -----------------------------------------------------------
           logger.warn('raw payload reprocess parse failed', {
             payloadId: payload.id,
             sourceId: payload.sourceId,
@@ -1113,11 +1039,10 @@ export function createApp(deps: AppDeps) {
               });
             }
             if (transition !== 'unchanged') {
-              /* ------------------
-                 フック失敗で途中終了すると部分適用のまま500になり、
+              /* 🚨 フック失敗で途中終了すると部分適用のまま500になり、
                  再実行で遷移が重複する。イベント単位で隔離し、
                  失敗件数を応答に含めて最後まで適用する。
-                 ------------------ */
+               */
               try {
                 deps.onTransition?.(event, transition, {
                   initialSync: false,
@@ -1133,10 +1058,8 @@ export function createApp(deps: AppDeps) {
             }
           }
         } else {
-          // -------------------------------------------------------------
-          // dry-run: 保存状態に対して遷移を予測し、同じペイロードの先行項目を
+          // 📁 dry-run: 保存状態に対して遷移を予測し、同じペイロードの先行項目を
           // シミュレーションする（重複フィンガープリント）。
-          // -------------------------------------------------------------
           const simulated = new Map<
             string,
             {
@@ -1193,11 +1116,9 @@ export function createApp(deps: AppDeps) {
             404,
           );
         }
-        // -------------------------------------------------------
-        // 公開呼び出し元にはポリシーでマスクされたイベントを返す（内部
+        // 🌋 公開呼び出し元にはポリシーでマスクされたイベントを返す（内部
         // ソースとEEW-offは存在しないものと区別できず、EEW summaryは
         // マグニチュード／座標なしで描画される）。
-        // -------------------------------------------------------
         const visible = wantsAdminDto(req) ? event : policy.maskEvent(event);
         if (!visible) {
           return errorJson(
@@ -1243,11 +1164,9 @@ export function createApp(deps: AppDeps) {
         });
       }
       if (path === '/api/v1/discord/interactions' && req.method === 'POST') {
-        // -----------------------------------------------------------
-        // Discord interactionsエンドポイント（スラッシュコマンド）。
+        // 🔐 Discord interactionsエンドポイント（スラッシュコマンド）。
         // ATLAS_DISCORD_PUBLIC_KEY未設定なら無効。リクエストはトークンでなく
         // DiscordのEd25519署名で認証される。
-        // -----------------------------------------------------------
         if (!config.discordPublicKey) {
           return errorJson(
             'NOT_FOUND',
@@ -1257,10 +1176,8 @@ export function createApp(deps: AppDeps) {
         }
         const signature = req.headers.get('x-signature-ed25519') ?? '';
         const timestamp = req.headers.get('x-signature-timestamp') ?? '';
-        // -----------------------------------------------------------
-        // リプレイ対策: 捕捉された署名済みリクエストが永遠に有効であっては
+        // 💬 リプレイ対策: 捕捉された署名済みリクエストが永遠に有効であっては
         // ならない。Discordのタイムスタンプはunix秒。
-        // -----------------------------------------------------------
         const tsSec = Number(timestamp);
         if (
           !/^\d+$/.test(timestamp) ||
@@ -1306,9 +1223,7 @@ export function createApp(deps: AppDeps) {
             400,
           );
         }
-        // ------------------
-        // PING -> PONG
-        // ------------------
+        // 💡 PING -> PONG
         if (payload.type === 1) return json({type: 1});
         if (payload.type !== 2) {
           return errorJson(
@@ -1397,21 +1312,18 @@ export function createApp(deps: AppDeps) {
         let unsubscribe: (() => void) | null = null;
         let heartbeat: ReturnType<typeof setInterval> | null = null;
         let cleanup = () => {};
-        /* ------------------
-           再生フレームはpullに合わせて順次送り、ReadableStreamの内部
+        /* 💡 再生フレームはpullに合わせて順次送り、ReadableStreamの内部
            キューをリプレイ件数で埋めない。未読のライブ分は
            SseFrameQueueで滞留管理する: 取り込みの同期バースト
            （数百件）では切断せず、滞留が猶予を過ぎても解消せず
            排出も進まない接続だけを切断する（上限と根拠は
            sse-stream.ts参照）。ハートビートは滞留中は送らない。
-           ------------------ */
+         */
         const replayFrames: string[] = [];
         let replayIndex = 0;
         let closed = false;
         /*
-         * ------------------
-         * 滞留切断時に閉じる対象。startで確定する。
-         * ------------------
+         * 💡 滞留切断時に閉じる対象。startで確定する。
          */
         let streamController: ReadableStreamDefaultController<Uint8Array> | null =
           null;
@@ -1433,9 +1345,7 @@ export function createApp(deps: AppDeps) {
             controller.close();
           } catch {
             /*
-             * ------------------
-             * 既に閉じている
-             * ------------------
+             * 💡 既に閉じている
              */
           }
         };
@@ -1484,9 +1394,7 @@ export function createApp(deps: AppDeps) {
                 liveQueue.push(frame);
               } catch (err) {
                 /*
-                 * ------------------
-                 * ハード上限超過。接続を閉じてから発行元へ知らせる。
-                 * ------------------
+                 * 💡 ハード上限超過。接続を閉じてから発行元へ知らせる。
                  */
                 close(controller);
                 throw err;
@@ -1494,10 +1402,9 @@ export function createApp(deps: AppDeps) {
               notifyPull();
             };
             replayFrames.push(': connected\n\n');
-            /* ------------------
-               再生対象を確定する前に購読する。この同期処理中はpublishが
+            /* 📡 再生対象を確定する前に購読する。この同期処理中はpublishが
                割り込まないため、再生とライブの間に欠落や重複がない。
-               ------------------ */
+             */
             unsubscribe = hub.subscribe(data => {
               try {
                 send(data);
@@ -1522,9 +1429,7 @@ export function createApp(deps: AppDeps) {
             }
             heartbeat = setInterval(() => {
               /*
-               * ------------------
-               * 滞留中は送らない。滞留を圧迫せず切断材料にもしない。
-               * ------------------
+               * 💡 滞留中は送らない。滞留を圧迫せず切断材料にもしない。
                */
               if (liveQueue.pushHeartbeat(': ping\n\n')) notifyPull();
             }, 25_000);
@@ -1571,10 +1476,8 @@ export function createApp(deps: AppDeps) {
           )
         );
       }
-      // -------------------------------------------------------------
-      // 既知ルートだがメソッド違い: パスのタイプミスを探させる素の404でなく、
+      // 📁 既知ルートだがメソッド違い: パスのタイプミスを探させる素の404でなく、
       // その旨（405）を伝える。
-      // -------------------------------------------------------------
       const knownRoute =
         path === '/healthz' ||
         /^\/api\/v1\/(events|archive|sources|deliveries|delivery-decisions|approvals|raw-payloads|stream|console-config|console-geo|ops\/status|discord\/interactions)$/.test(
@@ -1598,10 +1501,8 @@ export function createApp(deps: AppDeps) {
           404,
         );
       }
-      // ---------------------------------------------------------------
-      // 静的コンソール（拡張子なしパスだけSPAフォールバックし、欠けた
+      // 📡 静的コンソール（拡張子なしパスだけSPAフォールバックし、欠けた
       // アセットはJS/CSSとして配信されるHTMLでなく本物の404にする）。
-      // ---------------------------------------------------------------
       if (deps.consoleDir && (req.method === 'GET' || req.method === 'HEAD')) {
         const rel = path === '/' ? 'index.html' : path.slice(1);
         const decoded = safeDecode(rel);
@@ -1611,11 +1512,10 @@ export function createApp(deps: AppDeps) {
           !decoded.includes('\\') &&
           !decoded.split('/').some(seg => seg.startsWith('.'))
         ) {
-          /* ------------------
-             シンボリックリンク経由でコンソール外へ出られないよう、
+          /* 📡 シンボリックリンク経由でコンソール外へ出られないよう、
              実パスがコンソール配下にある場合だけ配信する。
              ドットファイルも配信しない。
-             ------------------ */
+           */
           const file = resolveStaticFile(deps.consoleDir, decoded);
           if (file) {
             return staticFileResponse(

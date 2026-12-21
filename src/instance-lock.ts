@@ -12,8 +12,7 @@ import {
 import {randomUUID} from 'node:crypto';
 
 /**
- * ------------------------------------------------------------------
- * 単一インスタンスガード: 1つのSQLite DBを共有するATLASプロセスが2つあると、
+ * 📡 単一インスタンスガード: 1つのSQLite DBを共有するATLASプロセスが2つあると、
  * ソースを二重取得し配信を二重送信してしまう。ロックはDBの隣にある
  * pidファイルで、O_EXCLで作成する。死んだプロセスが残したロックは
  * 回収し、生存中プロセスが保持するロックは起動を拒否する。
@@ -29,7 +28,6 @@ import {randomUUID} from 'node:crypto';
  *   renameで原子的に切り離してから検証する。確認後に別プロセスが
  *   作り直した新しいロックを消さない。
  * - releaseも同様に、自分のinodeの場合だけ消す。
- * ------------------------------------------------------------------
  */
 export interface InstanceLock {
   path: string;
@@ -37,9 +35,7 @@ export interface InstanceLock {
 }
 
 /*
- * ------------------
- * pid未書き込みロックを生存中とみなす猶予（ms）。
- * ------------------
+ * 📁 pid未書き込みロックを生存中とみなす猶予（ms）。
  */
 const EMPTY_LOCK_GRACE_MS = 5_000;
 
@@ -53,9 +49,7 @@ function pidAlive(pid: number): boolean {
 }
 
 /**
- * ------------------
- * DBパスに対する多重起動ロックを取得する。保持者が生きていれば例外を投げる。
- * ------------------
+ * 🗄️ DBパスに対する多重起動ロックを取得する。保持者が生きていれば例外を投げる。
  */
 export function acquireInstanceLock(dbPath: string): InstanceLock | null {
   if (dbPath === ':memory:') return null;
@@ -73,20 +67,17 @@ export function acquireInstanceLock(dbPath: string): InstanceLock | null {
           if (released) return;
           released = true;
           try {
-            /* ------------------
-               自分が作ったファイル（同一inode）で、かつpidが
+            /* 📁 自分が作ったファイル（同一inode）で、かつpidが
                自分のときだけ消す。置き換わっていたら他人の
                ロックなので触らない。
-               ------------------ */
+             */
             if (statSync(path).ino !== ino) return;
             if (readFileSync(path, 'utf8').trim() === String(process.pid)) {
               unlinkSync(path);
             }
           } catch {
             /*
-             * ------------------
-             * 既にない
-             * ------------------
+             * 💡 既にない
              */
           }
         },
@@ -103,9 +94,7 @@ export function acquireInstanceLock(dbPath: string): InstanceLock | null {
         holder = Number(readFileSync(path, 'utf8').trim());
       } catch {
         /*
-         * ------------------
-         * 読めない。再試行で表面化する
-         * ------------------
+         * 💡 読めない。再試行で表面化する
          */
       }
       if (holder === process.pid) {
@@ -126,21 +115,19 @@ export function acquireInstanceLock(dbPath: string): InstanceLock | null {
         !(Number.isInteger(holder) && holder > 0) &&
         Date.now() - mtimeMs < EMPTY_LOCK_GRACE_MS
       ) {
-        /* ------------------
-           pidが読めず、しかも新しいファイルは「作成直後で
+        /* 📁 pidが読めず、しかも新しいファイルは「作成直後で
            書き込み前」の可能性がある。奪わずに拒否する。
-           ------------------ */
+         */
         throw new Error(
           `インスタンスロック（${path}）が作成直後のため取得できませんでした。` +
             '少し待って再起動してください。',
         );
       }
-      /* ------------------
-         死んだプロセスの古いロックを回収する。まず一意な名前へ
+      /* ✅ 死んだプロセスの古いロックを回収する。まず一意な名前へ
          renameして原子的に切り離し、切り離したものが確認した
          inodeと同一の場合だけ消す。違えば他人の新しいロックを
          掴んでしまったので、可能な限り戻す。
-         ------------------ */
+       */
       if (ino === null) continue;
       const aside = `${path}.stale-${process.pid}-${randomUUID()}`;
       try {
@@ -156,17 +143,13 @@ export function acquireInstanceLock(dbPath: string): InstanceLock | null {
             renameSync(aside, path);
           } catch {
             /*
-             * ------------------
-             * 戻せない場合は残す
-             * ------------------
+             * 💡 戻せない場合は残す
              */
           }
         }
       } catch {
         /*
-         * ------------------
-         * 次の試行で表面化する
-         * ------------------
+         * 💡 次の試行で表面化する
          */
       }
     }
@@ -175,22 +158,17 @@ export function acquireInstanceLock(dbPath: string): InstanceLock | null {
 }
 
 /**
- * ------------------
- * ロックファイルが存在するかだけを見る（保持者の生死は見ない）。
- * ------------------
+ * 📁 ロックファイルが存在するかだけを見る（保持者の生死は見ない）。
  */
 export function instanceLockExists(dbPath: string): boolean {
   return dbPath !== ':memory:' && existsSync(`${dbPath}.lock`);
 }
 
-/* ------------------
-   ロック保持者が生存しているか。復元スクリプト等が、稼働中
+/* 🗄️ ロック保持者が生存しているか。復元スクリプト等が、稼働中
    サーバーのDBへ書き込む前に確認するために使う。
-   ------------------ */
+ */
 /**
- * ------------------
- * ロック保持プロセスが生きているか。復元前に稼働中DBを避けるために使う。
- * ------------------
+ * 🗄️ ロック保持プロセスが生きているか。復元前に稼働中DBを避けるために使う。
  */
 export function instanceLockHolderAlive(dbPath: string): boolean {
   if (dbPath === ':memory:') return false;

@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 /**
- * ------------------------------------------------------------------
- * 運用者が用意したマスターデータの入力ディレクトリから、ATLAS互換APIが
+ * ⚠️ 運用者が用意したマスターデータの入力ディレクトリから、ATLAS互換APIが
  * 配信する静的マスター（ATLAS_MASTER_DIR）へ必要な分だけを配置する。
  *
  *   node scripts/install-master-data.ts --from <入力Dir> --to <ATLAS_MASTER_DIR>
@@ -14,7 +13,6 @@
  * ファイルは配置しない。配置先に同名ファイルがある場合は上書きせず
  * 報告する（--forceでのみ上書き）。データ自体はリポジトリに入れない。
  * データセットの一覧と運用は docs/master-data.md 参照。
- * ------------------------------------------------------------------
  */
 import {
   copyFileSync,
@@ -34,14 +32,10 @@ import {isMainModule, parseArgs} from './cli-args.ts';
 import {MASTER_DATASETS} from '../src/compat.ts';
 
 /*
- * ------------------
- * 配置結果の区分
- * ------------------
+ * 💡 配置結果の区分
  */
 /**
- * ------------------
- * マスター配置1件分の結果。名前・バイト数・取った行動を持つ。
- * ------------------
+ * 📋 マスター配置1件分の結果。名前・バイト数・取った行動を持つ。
  */
 export interface MasterInstallEntry {
   name: string;
@@ -49,25 +43,19 @@ export interface MasterInstallEntry {
   action: 'copied' | 'would-copy' | 'exists' | 'invalid-json' | 'missing';
 }
 /**
- * ------------------
- * マスター配置の集計。配置対象と未知ファイルの一覧を含む。
- * ------------------
+ * 📁 マスター配置の集計。配置対象と未知ファイルの一覧を含む。
  */
 export interface MasterInstallSummary {
   entries: MasterInstallEntry[];
   /*
-   * ------------------
-   * 既知データセットでない入力ファイル（コピーしない）
-   * ------------------
+   * 📁 既知データセットでない入力ファイル（コピーしない）
    */
   unknownFiles: {file: string; bytes: number}[];
   dryRun: boolean;
 }
 
 /**
- * ------------------
- * マスター配置の選択肢。実際に書くか、既存を上書きするか。
- * ------------------
+ * 📋 マスター配置の選択肢。実際に書くか、既存を上書きするか。
  */
 export interface MasterInstallOptions {
   apply: boolean;
@@ -75,33 +63,23 @@ export interface MasterInstallOptions {
 }
 
 /*
- * ------------------
- * 静的マスター名の一覧
- * ------------------
+ * 📋 静的マスター名の一覧
  */
 /**
- * ------------------
- * 静的マスターとして配置対象になるデータセット名の一覧。
- * ------------------
+ * 📋 静的マスターとして配置対象になるデータセット名の一覧。
  */
 export function staticMasterNames(): string[] {
   return MASTER_DATASETS.filter(d => d.runtime === null).map(d => d.name);
 }
 
-/* ==============================
-   配置本体
-   ============================== */
+/* 📌 配置本体 */
 /*
- * ------------------
- * 配置対象ファイルのサイズ上限
- * ------------------
+ * 📁 配置対象ファイルのサイズ上限
  */
 const MAX_MASTER_BYTES = 64 * 1024 * 1024;
 
 /**
- * ------------------
- * 入力ディレクトリから必要な静的マスターだけを配置する。既定はdry-run。
- * ------------------
+ * ⚙️ 入力ディレクトリから必要な静的マスターだけを配置する。既定はdry-run。
  */
 export function installMasterData(
   fromDir: string,
@@ -111,10 +89,9 @@ export function installMasterData(
   if (!existsSync(fromDir) || !statSync(fromDir).isDirectory()) {
     throw new Error(`配置元ディレクトリが存在しません: ${fromDir}`);
   }
-  /* ------------------
-     fromとtoが同一（symlink経由含む）だと、force時に
+  /* ⚠️ fromとtoが同一（symlink経由含む）だと、force時に
      同一ファイルコピーで壊れるため拒否する。
-     ------------------ */
+   */
   const fromReal = realpathSync(fromDir);
   const toReal = existsSync(toDir) ? realpathSync(toDir) : resolve(toDir);
   if (fromReal === toReal) {
@@ -146,10 +123,9 @@ export function installMasterData(
     }
     if (options.apply) {
       mkdirSync(toDir, {recursive: true});
-      /* ------------------
-         配置先がsymlinkなら外部を上書きし得るため拒否し、
+      /* 📁 配置先がsymlinkなら外部を上書きし得るため拒否し、
          一時ファイル＋renameで原子的に置く。
-         ------------------ */
+       */
       if (existsSync(dst) && lstatSync(dst).isSymbolicLink()) {
         throw new Error(`配置先がシンボリックリンクです: ${dst}`);
       }
@@ -166,11 +142,10 @@ export function installMasterData(
       entries.push({name, bytes, action: 'would-copy'});
     }
   }
-  /* ------------------
-     kawabou-names.json / forecast-capitals.json は互換APIが
+  /* 🔌 kawabou-names.json / forecast-capitals.json は互換APIが
      同じディレクトリから読む補助ファイルで、未知ファイルでは
      ないが配置対象データセットでもない（手動配置）。
-     ------------------ */
+   */
   const auxFiles = new Set(['kawabou-names.json', 'forecast-capitals.json']);
   const unknownFiles = readdirSync(fromDir)
     .filter(file => file.endsWith('.json'))
@@ -182,9 +157,7 @@ export function installMasterData(
 }
 
 /*
- * ------------------
- * CLI
- * ------------------
+ * 💡 CLI
  */
 if (isMainModule(import.meta.url)) {
   if (process.argv.includes('--help') || process.argv.includes('-h')) {

@@ -39,11 +39,9 @@ function failStartup(title: string, lines: string[]): never {
 }
 
 async function main(): Promise<void> {
-  // ------------------------------------------------------------
-  // 1. 設定: 解析（core）＋変数間／ファイルシステムの事前確認（server）。
+  // 📡 1. 設定: 解析（core）＋変数間／ファイルシステムの事前確認（server）。
   //    まだ何も開始していないため、不正な設定でingestや配信が
   //    中途半端に走ることは決してない。
-  // ------------------------------------------------------------
   let config;
   try {
     config = parseConfig(process.env);
@@ -53,12 +51,11 @@ async function main(): Promise<void> {
     }
     failStartup('設定の読み取りに失敗しました', [safeErrorMessage(err)]);
   }
-  /* ------------------
-     コンソール静的ファイルの場所。通常はリポジトリ内の
+  /* 📁 コンソール静的ファイルの場所。通常はリポジトリ内の
      console-dist。単体実行ファイル配布では実行ファイル内に
      同梱したコンソールをデータフォルダへ展開し、その場所を
      ATLAS_CONSOLE_DIR で渡す（import.meta.url からは辿れないため）。
-     ------------------ */
+   */
   const consoleDir =
     process.env.ATLAS_CONSOLE_DIR?.trim() || resolve('console-dist');
   const check = validateStartup(process.env, config, {consoleDir});
@@ -67,10 +64,8 @@ async function main(): Promise<void> {
     failStartup('設定の組み合わせに問題があります', check.errors);
   }
 
-  // -----------------------------------------------------------------
-  // 2. データベース（マイグレーションはここで実行）。破損／ロック中／
+  // 🗄️ 2. データベース（マイグレーションはここで実行）。破損／ロック中／
   //    書き込み不可のDBは、スタックトレースでなく案内付き起動失敗にする。
-  // -----------------------------------------------------------------
   let instanceLock: InstanceLock | null = null;
   try {
     instanceLock = acquireInstanceLock(config.dbPath);
@@ -102,10 +97,8 @@ async function main(): Promise<void> {
       };
     },
   });
-  // -----------------------------------------------------------------
-  // hubが存在したら下で代入する。createAppコールバックはリクエスト時にのみ
+  // 🔌 hubが存在したら下で代入する。createAppコールバックはリクエスト時にのみ
   // 発火し、それは起動配線完了後に届く。
-  // -----------------------------------------------------------------
   let onTransition: (
     event: Parameters<typeof delivery.enqueue>[0],
     transition: Parameters<typeof delivery.enqueue>[1],
@@ -134,11 +127,9 @@ async function main(): Promise<void> {
   }
   const {handle, hub, policy, compat} = app;
 
-  // ------------------------------------------------------------------
-  // 公開ストリーム上の配信判定SSE: 判定クラスと公開ソース表示名のみで、
+  // 📡 公開ストリーム上の配信判定SSE: 判定クラスと公開ソース表示名のみで、
   // id、タイトル、監査詳細は含まない。内部専用／未知ソースは
   // 情報源不明としてマスクされる。
-  // ------------------------------------------------------------------
   store.onDecision = d => {
     if (d.kind === 'eew' && policy.eewMode === 'off') return;
     const meta = sourceMeta(d.sourceId);
@@ -155,24 +146,21 @@ async function main(): Promise<void> {
     });
   };
 
-  // ------------------------------------------------------------------
-  // ATLAS_SOURCESが空 = opt-inを除く実装済みソース。ソースを明示指定すると
+  // 🧪 ATLAS_SOURCESが空 = opt-inを除く実装済みソース。ソースを明示指定すると
   // opt-inソースとfixtureソースも有効化される。
   // （未知のidはvalidateStartupで既に拒否済み。）
-  // ------------------------------------------------------------------
   const adapters = config.enabledSources.length
     ? [...IMPLEMENTED_ADAPTERS, ...FIXTURE_ADAPTERS].filter(a =>
         config.enabledSources.includes(a.id),
       )
     : IMPLEMENTED_ADAPTERS.filter(a => !OPT_IN_SOURCE_IDS.includes(a.id));
-  /* ------------------
-     配信時間の実測サンプルを記録する。情報源時刻は発生／発表時刻
+  /* 📡 配信時間の実測サンプルを記録する。情報源時刻は発生／発表時刻
      （occurredAt、無ければメタデータの発表・報告時刻）、検知時刻は
      内容変更時刻、判定時刻は配信エンキュー完了時点とする。
      互換API送出時刻は実際のSSE送出時にcompat側が後付けするため、
      ここではnullで記録し、publishTransitionより前に置く。
      計測失敗で配信を止めない。
-     ------------------ */
+   */
   const recordLatency = (
     event: Parameters<typeof delivery.enqueue>[0],
     transition: Parameters<typeof delivery.enqueue>[1],
@@ -210,12 +198,10 @@ async function main(): Promise<void> {
     }
   };
   onTransition = (event, transition, ctx) => {
-    // --------------------------------------------------------------
-    // 配信エンキュー失敗でソースを失敗扱いにしてはならない（取得は成功し
+    // 📡 配信エンキュー失敗でソースを失敗扱いにしてはならない（取得は成功し
     // イベントは保存済み。次回ポーリングでは"unchanged"と見え、遷移が
     // 再提示されることは決してないため）。代わりに大きく記録する。
     // 判定監査が何が欠けているかを示す。
-    // --------------------------------------------------------------
     try {
       delivery.enqueue(event, transition, new Date(), {
         initialSync: ctx?.initialSync ?? false,
@@ -229,22 +215,18 @@ async function main(): Promise<void> {
         {eventId: event.id, transition, error: safeErrorMessage(err)},
       );
     }
-    /* ------------------
-       初期同期（起動直後の遡及取得）は配信の遅れではないため
+    /* 📡 初期同期（起動直後の遡及取得）は配信の遅れではないため
        実測に含めない。再起動のたびに古い情報源時刻のサンプルで
        集計が汚れるのを防ぐ。
-       ------------------ */
+     */
     if (!ctx?.initialSync) recordLatency(event, transition);
-    /* ------------------
-       互換API・公開SSEへの配信は個別に隔離する。片方の例外で
+    /* 📡 互換API・公開SSEへの配信は個別に隔離する。片方の例外で
        もう片方や後段処理を止めない。
-       ------------------ */
+     */
     /*
-     * ------------------
-     * 初期同期（起動直後の初回取得）の遷移は互換API・公開SSEへ
+     * 💬 初期同期（起動直後の初回取得）の遷移は互換API・公開SSEへ
      * 流さない。版更新時のハッシュ変化で過去情報がボットから
      * 再送信される事故の再発防止。
-     * ------------------
      */
     if (ctx?.initialSync) return;
     try {
@@ -258,10 +240,8 @@ async function main(): Promise<void> {
         error: safeErrorMessage(err),
       });
     }
-    // ---------------------------------------------------------
-    // 経路横断の重複は上記の配信監査に記録されるが、公開ストリームへ
+    // 📡 経路横断の重複は上記の配信監査に記録されるが、公開ストリームへ
     // 再公開されることは決してない。
-    // ---------------------------------------------------------
     if (ctx?.duplicateOf) return;
     try {
       const masked = policy.maskEvent(event);
@@ -310,18 +290,15 @@ async function main(): Promise<void> {
       config.enabledSources.includes(c.sourceId),
   );
 
-  // -----------------------------------------------------------------
-  // 3. ingest／配信開始の前にlistenする: ポート競合や不正なbindアドレスは、
+  // 📡 3. ingest／配信開始の前にlistenする: ポート競合や不正なbindアドレスは、
   //    ソース取得や、後で死ぬプロセスからのキュー済み配信送信をせずに
   //    即座に失敗しなければならない。
-  // -----------------------------------------------------------------
   let server: NodeHttpServer;
   try {
-    /* ------------------
-       node:httpへの変換はnode-http.tsが担う。SSEは25秒間隔の
+    /* 📡 node:httpへの変換はnode-http.tsが担う。SSEは25秒間隔の
        ハートビートで維持されるため、無通信タイムアウトで
        切断されない設定になっている（詳細は変換層のコメント）。
-       ------------------ */
+     */
     server = await serveNode({
       hostname: config.host,
       port: config.port,
@@ -342,12 +319,10 @@ async function main(): Promise<void> {
     failStartup('HTTPサーバーを開始できませんでした', [hint, message]);
   }
 
-  // -----------------------------------------------------------------
-  // 4. ワーカー。全ての定期ジョブは再入ガード付き: 遅いtick（多数ソースの
+  // 📡 4. ワーカー。全ての定期ジョブは再入ガード付き: 遅いtick（多数ソースの
   //    逐次取得、ジョブごとの10秒webhookタイムアウト）が次のtickと
   //    重なってはならない。重なると同じソースを並行して2回取得し、
   //    同じ配信ジョブを2回送り得るためである。
-  // -----------------------------------------------------------------
   let ingestRunning: Promise<unknown> | null = null;
   const ingestTick = () => {
     if (ingestRunning) return;
@@ -375,10 +350,8 @@ async function main(): Promise<void> {
   let maintenanceCount = 0;
   const maintenanceTick = () => {
     try {
-      // --------------------------------------------------------
-      // expiresAtによる期限切れと、電文ストリーム種別（明示的な解除が届かずに
+      // 🌦️ expiresAtによる期限切れと、電文ストリーム種別（明示的な解除が届かずに
       // 置き換えられたjma-xml警報等）向けのカタログ古さ期限切れの網。
-      // --------------------------------------------------------
       const expiring = [
         ...store.expireEvents(),
         ...store.expireStaleEvents(staleExpireRules()),
@@ -392,16 +365,13 @@ async function main(): Promise<void> {
             error: safeErrorMessage(err),
           });
         }
-        // -----------------------------------------------------
-        // 内部ソース／EEW-offは、期限切れ通知を含め、公開ストリームに
+        // 🌋 内部ソース／EEW-offは、期限切れ通知を含め、公開ストリームに
         // 決して現れない。
-        // -----------------------------------------------------
         recordLatency(event, 'expired');
-        /* ------------------
-           1件の失敗で残りの期限切れ通知を失わないよう、
+        /* 📡 1件の失敗で残りの期限切れ通知を失わないよう、
            イベント単位・配信先単位で隔離する（DB上は既に
            期限切れ化済みのため再提示されない）。
-           ------------------ */
+         */
         try {
           compat.publishTransition(event, 'expired');
         } catch (err) {
@@ -434,10 +404,8 @@ async function main(): Promise<void> {
       if (pruned.events || pruned.raw || pruned.deliveries) {
         logger.info('retention prune', pruned);
       }
-      // ------------------------------------------------------------
-      // 劣化状態の要約を約10分ごと（毎分でなく）出す: ソース失敗とキュー滞留は、
+      // 🚨 劣化状態の要約を約10分ごと（毎分でなく）出す: ソース失敗とキュー滞留は、
       // 誰かがコンソールを開いたときだけでなく、ログでも見えなければならない。
-      // ------------------------------------------------------------
       maintenanceCount++;
       if (maintenanceCount % 10 === 0) {
         const ops = buildOpsStatus(store, config);
@@ -457,16 +425,13 @@ async function main(): Promise<void> {
 
   for (const client of wsClients) client.start();
   ingestTick();
-  // ------------------
-  // 再起動復旧: 期限到来ジョブ／ダイジェストを速やかに送る
-  // ------------------
+  // 🚀 再起動復旧: 期限到来ジョブ／ダイジェストを速やかに送る
   deliveryTick();
   maintenanceTick();
-  /* ------------------
-     Discordライブ投稿＋ボイス読み上げ。botトークンと投稿先が
+  /* 🔐 Discordライブ投稿＋ボイス読み上げ。botトークンと投稿先が
      設定された場合のみ有効。読み上げは国内の直近30分以内の
      高重要度イベントだけを対象にし、初回分は記録のみ。
-     ------------------ */
+   */
   let liveTimer: ReturnType<typeof setInterval> | null = null;
   let discordVoice: DiscordVoice | null = null;
   if (config.discordBotToken && config.discordLiveChannelId) {
@@ -506,11 +471,9 @@ async function main(): Promise<void> {
           seenLiveIds.add(event.id);
           if (liveFirst) continue;
           const occurred = Date.parse(event.occurredAt ?? event.firstSeenAt);
-          // ------------------
-          // 配信画面の国内関連判定（console display.ts）と揃える。
+          // 🌋 配信画面の国内関連判定（console display.ts）と揃える。
           // 津波・EEW・地震関連情報は震源が遠方でも日本向け警報
           // として読み上げ対象にする。
-          // ------------------
           const domestic =
             event.kind !== 'global-alert' &&
             (event.kind === 'tsunami' ||
@@ -562,9 +525,7 @@ async function main(): Promise<void> {
       ttlSec: config.approvalTtlSec,
     },
     startupWarnings: check.warnings.length,
-    /* ------------------
-       クライアント名とモードのみ。トークン値は決して記録しない。
-       ------------------ */
+    /* 🔐 クライアント名とモードのみ。トークン値は決して記録しない。 */
     compatApi: config.compatApi
       ? {
           clients: config.compatClients.map(c => ({
@@ -595,12 +556,10 @@ async function main(): Promise<void> {
     clearInterval(maintenanceTimer);
     for (const client of wsClients) client.stop();
     void (async () => {
-      // -------------------------------------------------------------
-      // 受付を止め、進行中のingest／配信を完了させ、ジョブを半送信状態に
+      // 📡 受付を止め、進行中のingest／配信を完了させ、ジョブを半送信状態に
       // 残さない（再起動で重複するか、結果記録を失うため）。上限付き:
       // ハングした上流がシャットダウンを永遠に止めてはならない。保留ジョブは
       // いずれにせよSQLiteに永続化され、次回起動で再開する。
-      // -------------------------------------------------------------
       const stopped = server.stop().catch(() => undefined);
       const inFlight = Promise.allSettled(
         [ingestRunning, deliveryRunning].filter(Boolean) as Promise<unknown>[],
@@ -611,9 +570,7 @@ async function main(): Promise<void> {
         store.close();
       } catch {
         /*
-         * ------------------
-         * 既に閉じている
-         * ------------------
+         * 💡 既に閉じている
          */
       }
       instanceLock?.release();
@@ -627,9 +584,7 @@ async function main(): Promise<void> {
       store.close();
     } catch {
       /*
-       * ------------------
-       * 既に閉じている
-       * ------------------
+       * 💡 既に閉じている
        */
     }
     instanceLock?.release();
@@ -654,10 +609,9 @@ async function main(): Promise<void> {
   });
 }
 
-/* ------------------
-   起動処理の想定外例外は、未処理拒否として落とさず理由を示して
+/* ⚙️ 起動処理の想定外例外は、未処理拒否として落とさず理由を示して
    終了する（設定不備など想定内の失敗はfailStartupが処理する）。
-   ------------------ */
+ */
 main().catch((err: unknown) => {
   console.error(`ATLASを起動できません: ${safeErrorMessage(err)}`);
   process.exit(1);
