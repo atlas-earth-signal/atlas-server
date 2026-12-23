@@ -5,6 +5,7 @@ import {
   createLogger,
   parseConfig,
 } from '@atlas-earth-signal/earth-signal-core';
+import {SOURCES} from '@atlas-earth-signal/earth-signal-ingest';
 import {createApp} from './app.ts';
 
 const silent = createLogger('test', () => {});
@@ -184,8 +185,16 @@ describe('server API', () => {
     const {app, store} = setup();
     const res = await app.handle(new Request('http://x/api/v1/sources'));
     const body = (await res.json()) as {items: Record<string, unknown>[]};
-    // ⚙️ dummy＋opt-in 8件は既定で公開非表示（内部ポリシー）
-    expect(body.items.length).toBe(19);
+    // ⚙️ 公開一覧はカタログで public の経路だけ（dummy と
+    // internal_only は既定で非表示）。件数は ingest カタログ由来で、
+    // xroad の internal_only 化を反映した公開パッケージでは18件、
+    // それ以前は19件になるため、数字を固定せずカタログの公開経路
+    // 一覧との一致で検証する。
+    const publicIds = SOURCES.filter(
+      src => src.publicVisibility === 'public',
+    ).map(src => src.id);
+    expect(body.items.map(i => i.id)).toEqual(publicIds);
+    expect(body.items.some(i => i.id === 'dummy')).toBe(false);
     expect(body.items.some(i => i.id === 'soramame')).toBe(false);
     expect(body.items.some(i => i.id === 'gdacs')).toBe(true);
     const usgs = body.items.find(i => i.id === 'usgs')!;

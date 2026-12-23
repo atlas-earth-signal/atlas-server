@@ -301,8 +301,8 @@ export function validateStartup(
       id =>
         OPT_IN_SOURCE_IDS.includes(id) && !config.publicSources.includes(id),
     );
-    // 💡 xroad は観測のみでイベントを生成せず公開面の可視性も公開のため、
-    // 「公開面には出ない」とは言えない。内部専用の経路だけを対象にする。
+    // 💡 xroad は観測のみでイベントを生成しないため、内部専用経路の
+    // 警告とは別にその旨も知らせる。
     const optInInternal = optInEnabled.filter(
       id =>
         SOURCES.find(src => src.id === id)?.publicVisibility ===
@@ -317,8 +317,7 @@ export function validateStartup(
     }
     if (optInEnabled.includes('xroad')) {
       warnings.push(
-        'xroad が有効です。観測の取得・検証のみでイベントは生成しません' +
-          '（公開面の情報源一覧には表示されます）。',
+        'xroad が有効です。観測の取得・検証のみでイベントは生成しません。',
       );
     }
   }

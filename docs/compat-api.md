@@ -74,11 +74,12 @@ ATLAS_COMPAT_TOKEN_BOT_CLIENT=<別のランダム値>
 
 - 既定で見えるのは公開面ポリシーで公開の経路のみ。再配布条件のため
   opt-in の8経路（evac-portal / evac-yahoo / power-outage /
-  telecom-outage / bmkg / soramame / mlit-road / nowphas）は、
-  有効化していても互換APIには出ない（観測のみでイベントを生成しない
-  xroad は公開可視性のため `/v1/status` の sources には出るが、
-  イベントは出ない）。出す場合はクライアントごとに
-  明示許可する（起動時に警告が出る。提供元条件の確認が前提）:
+  telecom-outage / bmkg / soramame / mlit-road / nowphas）と、
+  観測のみでイベントを生成せず再配布条件が未確認のため
+  internal_only の xroad は、有効化していても既定では互換APIには
+  出ない（`/v1/status` の sources にも出ない）。出す場合は
+  クライアントごとに明示許可する（起動時に警告が出る。
+  提供元条件の確認が前提）:
 
   ```sh
   ATLAS_COMPAT_SOURCES_BOT_CLIENT=power-outage,telecom-outage,mlit-road
