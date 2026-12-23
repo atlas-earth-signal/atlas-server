@@ -728,12 +728,60 @@ export function publicEventDto(
       e.kind === 'telecom-outage'
         ? textInRange(e.metadata?.statusLabel, 100)
         : null,
+    // 🚗 道路規制の構造化諸元。traffic-anomalyは生成経路が無いが、
+    // 同形metadataが来た場合に備え同じ受け口を通す。速度・渋滞長は
+    // 元データに実在しないため項目自体を作らない。
     roadName:
-      e.kind === 'road-closure' ? textInRange(e.metadata?.roadName, 100) : null,
+      e.kind === 'road-closure' || e.kind === 'traffic-anomaly'
+        ? textInRange(e.metadata?.roadName, 100)
+        : null,
     roadSection:
-      e.kind === 'road-closure' ? textInRange(e.metadata?.section, 100) : null,
+      e.kind === 'road-closure' || e.kind === 'traffic-anomaly'
+        ? (textInRange(e.metadata?.roadSection, 100) ??
+          textInRange(e.metadata?.section, 100))
+        : null,
+    roadSectionStart:
+      e.kind === 'road-closure' || e.kind === 'traffic-anomaly'
+        ? textInRange(e.metadata?.roadSectionStart, 100)
+        : null,
+    roadSectionEnd:
+      e.kind === 'road-closure' || e.kind === 'traffic-anomaly'
+        ? textInRange(e.metadata?.roadSectionEnd, 100)
+        : null,
     roadCause:
-      e.kind === 'road-closure' ? textInRange(e.metadata?.cause, 100) : null,
+      e.kind === 'road-closure' || e.kind === 'traffic-anomaly'
+        ? (textInRange(e.metadata?.roadCause, 100) ??
+          textInRange(e.metadata?.cause, 100))
+        : null,
+    roadDirection:
+      e.kind === 'road-closure' || e.kind === 'traffic-anomaly'
+        ? textInRange(e.metadata?.roadDirection, 20)
+        : null,
+    roadRestrictionType:
+      e.kind === 'road-closure' || e.kind === 'traffic-anomaly'
+        ? textInRange(e.metadata?.roadRestrictionType, 50)
+        : null,
+    roadCategory:
+      e.kind === 'road-closure' || e.kind === 'traffic-anomaly'
+        ? textInRange(e.metadata?.roadCategory, 20)
+        : null,
+    // 💡 規制延長のkm。渋滞長ではない。
+    roadSectionLengthKm:
+      e.kind === 'road-closure' || e.kind === 'traffic-anomaly'
+        ? numInRange(e.metadata?.roadSectionLengthKm, 0, 2000)
+        : null,
+    restrictionStartedAt:
+      e.kind === 'road-closure' || e.kind === 'traffic-anomaly'
+        ? isoText(e.metadata?.restrictionStartedAt)
+        : null,
+    restrictionScheduledEndAt:
+      e.kind === 'road-closure' || e.kind === 'traffic-anomaly'
+        ? isoText(e.metadata?.restrictionScheduledEndAt)
+        : null,
+    roadPrefecture:
+      e.kind === 'road-closure' || e.kind === 'traffic-anomaly'
+        ? textInRange(e.metadata?.prefecture, 20)
+        : null,
     // 🚨 消防庁報告・海外警報・火山補足・停電補足・地震補足。
     reportNumber:
       e.kind === 'fdma-report'

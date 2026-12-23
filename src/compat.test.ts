@@ -17,7 +17,8 @@ import {
   type EventInput,
 } from '@atlas-earth-signal/earth-signal-core';
 import {createApp} from './app.ts';
-import {aggregateGroupOf} from './compat-dto.ts';
+import {aggregateGroupOf, compatEventDto} from './compat-dto.ts';
+import {DEFAULT_PUBLIC_POLICY} from './public-policy.ts';
 import {FORECAST_CAPITALS} from './compat.ts';
 
 const silent = createLogger('test', () => {});
@@ -994,6 +995,259 @@ describe('compat auth, policy, EEW', () => {
     expect(status.eewDelivery).toBe(false);
     expect(status.counts.eew).toBe(0);
     offSetup.store.close();
+  });
+
+  /* 🌋 互換APIのEEW summary契約（docs/compat-api.md「EEW summary
+     契約」）を固定する。対象都道府県・予想最大震度・震源地名・
+     発生時刻と警報／予報／取消／最終報の区分は表示用として出し、
+     詳細（推定規模・深さ・座標・報数・上流イベントID・区域別震度・
+     到達予想・長周期予報・本文）はキー自体は互換形のまま値が
+     null／空で、元の値がどこにも漏れない。
+   */
+  test('EEW summary contract: display fields only, detail values never leak', async () => {
+    const {store, app} = setup({ATLAS_ADMIN_TOKEN: 'm'.repeat(24)});
+    store.upsertEvent(
+      {
+        sourceId: 'wolfx-http',
+        externalId: 'eew-detail-secret-id',
+        kind: 'eew',
+        title: '緊急地震速報（警報）M9.9',
+        body: '詳細本文マーカー',
+        region: '千葉県北西部',
+        magnitude: 9.9,
+        depthKm: 99,
+        latitude: 35.6,
+        longitude: 140.1,
+        occurredAt: new Date(NOW.getTime() - 5 * 60_000).toISOString(),
+        metadata: {
+          maxIntensity: '5弱',
+          isWarn: true,
+          isFinal: false,
+          isCancel: false,
+          isAssumption: true,
+          serial: 7,
+          eventId: 'upstream-event-secret-id',
+          warnAreas: ['千葉県', '茨城県'],
+          announcedAt: new Date(NOW.getTime() - 4 * 60_000).toISOString(),
+          areaScales: [
+            {
+              pref: '千葉県',
+              name: '千葉県北西部マーカー',
+              scale: 45,
+              scaleTo: 50,
+              lgFrom: 1,
+              lgTo: 2,
+            },
+          ],
+          areaArrivals: [{pref: '千葉県', arrivalTime: NOW.toISOString()}],
+          lgForecast: {marker: 'lg-secret-marker'},
+        },
+      },
+      NOW,
+    );
+    const summary = (await eventsOf(app, '/v1/events?kind=eew', WEB_TOKEN))[0]!;
+    // 💡 契約キー集合そのものを固定する（追加・削除は契約変更）。
+    expect(Object.keys(summary).sort()).toEqual(
+      [
+        'areaArrivals',
+        'areaScales',
+        'body',
+        'cancel',
+        'depthKm',
+        'estMagnitude',
+        'estScale',
+        'eventId',
+        'hypocenter',
+        'id',
+        'isAssumption',
+        'isFinal',
+        'isWarn',
+        'key',
+        'kind',
+        'lat',
+        'lgForecast',
+        'lon',
+        'magnitude',
+        'originTime',
+        'prefs',
+        'receivedAt',
+        'region',
+        'serial',
+        'severity',
+        'source',
+        'sources',
+        'status',
+        'time',
+        'title',
+        'updatedAt',
+      ].sort(),
+    );
+    // 💡 表示用として出す範囲: 対象都道府県・予想最大震度・震源地名・
+    // 発生／発表時刻・区分。
+    expect(summary.prefs).toEqual(['千葉県', '茨城県']);
+    expect(summary.estScale).toBe(45);
+    expect(summary.hypocenter).toBe('千葉県北西部');
+    expect(summary.region).toBe('千葉県北西部');
+    expect(summary.title).toBe('緊急地震速報 千葉県北西部');
+    expect(summary.originTime).toMatch(
+      /^\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2}$/,
+    );
+    expect(summary.time).toMatch(/^\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2}$/);
+    expect(summary.isWarn).toBe(true);
+    expect(summary.cancel).toBe(false);
+    expect(summary.isFinal).toBe(false);
+    expect(summary.isAssumption).toBe(true);
+    // 🔐 詳細キーは互換形のまま null／空で、元の値は漏れない。
+    for (const key of [
+      'body',
+      'magnitude',
+      'depthKm',
+      'lat',
+      'lon',
+      'estMagnitude',
+      'serial',
+      'eventId',
+      'lgForecast',
+    ]) {
+      expect([key, summary[key]]).toEqual([key, null]);
+    }
+    expect(summary.areaScales).toEqual([]);
+    expect(summary.areaArrivals).toEqual([]);
+    const serialized = JSON.stringify(summary);
+    for (const marker of [
+      'eew-detail-secret-id',
+      'upstream-event-secret-id',
+      '詳細本文マーカー',
+      '千葉県北西部マーカー',
+      'lg-secret-marker',
+      '9.9',
+    ]) {
+      expect(serialized).not.toContain(marker);
+    }
+    // 💡 key はハッシュ化され、上流イベントIDを含まない。
+    expect(String(summary.key)).toMatch(/^eew:[0-9a-f]{32}$/);
+
+    /* 💡 公開面 summary との違い: 公開面は対象都道府県・予想最大
+       震度を出さず（warnAreas 空・prefs/estScale キー自体なし）、
+       互換 summary だけが契約として出す。
+     */
+    const publicRes = await app.handle(req('/api/v1/events?kind=eew'));
+    expect(publicRes.status).toBe(200);
+    const publicBody = (await publicRes.json()) as {
+      items: Record<string, unknown>[];
+    };
+    const publicItem = publicBody.items[0]!;
+    expect(publicItem.warnAreas).toEqual([]);
+    expect(publicItem.areaScales).toEqual([]);
+    expect(publicItem.eewSerial).toBeNull();
+    expect(publicItem.prefs).toBeUndefined();
+    expect(publicItem.estScale).toBeUndefined();
+    expect(publicItem.hypocenter).toBeUndefined();
+    expect(publicItem.originTime).toBeUndefined();
+    expect(publicItem.eewState).toBe('warning');
+    store.close();
+  });
+
+  test('EEW summary cancel/final report keeps display fields, hides detail', async () => {
+    const {store, app} = setup();
+    store.upsertEvent(
+      {
+        sourceId: 'wolfx-http',
+        externalId: 'eew-cancel-secret-id',
+        kind: 'eew',
+        title: '緊急地震速報（取消）',
+        body: '取消詳細マーカー',
+        region: '千葉県北西部',
+        magnitude: 5.4,
+        depthKm: 30,
+        latitude: 35.6,
+        longitude: 140.1,
+        occurredAt: new Date(NOW.getTime() - 5 * 60_000).toISOString(),
+        metadata: {
+          maxIntensity: '5弱',
+          isWarn: true,
+          isFinal: true,
+          isCancel: true,
+          serial: 8,
+          eventId: 'upstream-cancel-secret-id',
+          warnAreas: ['千葉県'],
+          announcedAt: NOW.toISOString(),
+          areaScales: [{pref: '千葉県', name: '取消区域マーカー', scale: 45}],
+        },
+      },
+      NOW,
+    );
+    /* 💡 取消報は解決済みになり REST 現在集合には残らない。
+       取消は SSE ライブフレーム（同じDTO）で届く契約。
+     */
+    expect((await eventsOf(app, '/v1/events?kind=eew', WEB_TOKEN)).length).toBe(
+      0,
+    );
+    const stored = store.listEvents({limit: 10}).find(e => e.kind === 'eew')!;
+    const summary = compatEventDto(
+      stored,
+      {
+        name: 'web-client',
+        eewMode: 'summary',
+        sources: [],
+        masters: null,
+        rateLimitPerMin: 60,
+        anonymous: false,
+      },
+      DEFAULT_PUBLIC_POLICY,
+      {live: true},
+    )!;
+    // 💡 取消報でも区分と表示用フィールドは残る（取消を伝え損ねない）。
+    expect(summary.cancel).toBe(true);
+    expect(summary.isFinal).toBe(true);
+    expect(summary.isWarn).toBe(true);
+    expect(summary.prefs).toEqual(['千葉県']);
+    expect(summary.estScale).toBe(45);
+    expect(summary.hypocenter).toBe('千葉県北西部');
+    expect(summary.body).toBeNull();
+    expect(summary.serial).toBeNull();
+    expect(summary.eventId).toBeNull();
+    expect(summary.areaScales).toEqual([]);
+    const serialized = JSON.stringify(summary);
+    expect(serialized).not.toContain('eew-cancel-secret-id');
+    expect(serialized).not.toContain('upstream-cancel-secret-id');
+    expect(serialized).not.toContain('取消詳細マーカー');
+    expect(serialized).not.toContain('取消区域マーカー');
+    store.close();
+  });
+
+  test('EEW summary forecast prefs fall back to area prefectures only', async () => {
+    const {store, app} = setup();
+    store.upsertEvent(
+      {
+        sourceId: 'wolfx-http',
+        externalId: 'eew-forecast-1',
+        kind: 'eew',
+        title: '緊急地震速報（予報）',
+        region: '千葉県北西部',
+        occurredAt: NOW.toISOString(),
+        metadata: {
+          maxIntensity: '4',
+          isWarn: false,
+          isFinal: false,
+          isCancel: false,
+          warnAreas: [],
+          areaScales: [
+            {pref: '千葉県', name: '予報区域マーカー', scale: 40},
+            {pref: '茨城県', name: '茨城県南部', scale: 30},
+            {pref: '千葉県', name: '千葉県南部', scale: 30},
+          ],
+        },
+      },
+      NOW,
+    );
+    const summary = (await eventsOf(app, '/v1/events?kind=eew', WEB_TOKEN))[0]!;
+    // 💡 警報対象が空の予報級では予想区域の都道府県名だけを出す。
+    expect(summary.prefs).toEqual(['千葉県', '茨城県']);
+    expect(summary.isWarn).toBe(false);
+    expect(summary.areaScales).toEqual([]);
+    expect(JSON.stringify(summary)).not.toContain('予報区域マーカー');
+    store.close();
   });
 
   test('anonymous opt-in sees public sources and summary EEW only', async () => {

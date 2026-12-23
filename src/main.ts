@@ -15,10 +15,7 @@ import {
   sourceMeta,
   staleExpireRules,
 } from '@atlas-earth-signal/earth-signal-ingest';
-import {
-  Delivery,
-  DiscordLivePoster,
-} from '@atlas-earth-signal/earth-signal-delivery';
+import {Delivery} from '@atlas-earth-signal/earth-signal-delivery';
 import {createApp, publicEventDto} from './app.ts';
 import {formatConfigProblems, validateStartup} from './startup.ts';
 import {buildOpsStatus} from './ops-status.ts';
@@ -26,6 +23,13 @@ import {safeErrorMessage} from './redact.ts';
 import {acquireInstanceLock, type InstanceLock} from './instance-lock.ts';
 import {serveNode, type NodeHttpServer} from './node-http.ts';
 import {DiscordVoice} from './discord-voice.ts';
+import {
+  MemoryDiscordLiveMessageStore,
+  PersistentDiscordLivePoster,
+  openDiscordLiveMessageStore,
+  resolveDiscordLiveGate,
+  type DiscordLiveMessageStore,
+} from './discord-live.ts';
 
 const logger = createLogger('atlas');
 
@@ -431,22 +435,51 @@ async function main(): Promise<void> {
   /* 🔐 Discordライブ投稿＋ボイス読み上げ。botトークンと投稿先が
      設定された場合のみ有効。読み上げは国内の直近30分以内の
      高重要度イベントだけを対象にし、初回分は記録のみ。
+     配信キューとは別経路で直接送るため、dry-run では既定で止め、
+     ATLAS_DISCORD_ALLOW_IN_DRY_RUN=on の明示 opt-in がある場合のみ
+     実送信する（起動時警告は startup.ts）。
    */
   let liveTimer: ReturnType<typeof setInterval> | null = null;
   let discordVoice: DiscordVoice | null = null;
+  let liveMessageStore: DiscordLiveMessageStore | null = null;
+  let discordLivePostEnabled = false;
+  const discordLiveGate = resolveDiscordLiveGate(
+    process.env,
+    config.deliveryMode,
+  );
   // 💡 ライブ投稿とボイス読み上げは独立した opt-in。読み上げだけを
   // 設定した場合も動くよう、どちらか一方でもあれば tick を回す。
   if (
+    discordLiveGate.enabled &&
     config.discordBotToken &&
     (config.discordLiveChannelId ||
       (config.discordGuildId && config.discordVoiceChannelId))
   ) {
-    const poster = config.discordLiveChannelId
-      ? new DiscordLivePoster(
-          config.discordBotToken,
-          config.discordLiveChannelId,
-        )
-      : null;
+    let poster: PersistentDiscordLivePoster | null = null;
+    if (config.discordLiveChannelId) {
+      /* 🗄️ ライブメッセージIDは同一DBへ永続化し、再起動しても
+         既存メッセージの編集を続ける。永続化を開けない場合は
+         サーバー全体を落とさず、大きく記録してプロセス内保持で
+         続ける（再起動時に新規投稿になる可能性は残る）。
+       */
+      try {
+        liveMessageStore = openDiscordLiveMessageStore(config.dbPath);
+      } catch (err) {
+        logger.error(
+          'Discordライブ投稿のメッセージID永続化を開けませんでした。' +
+            'プロセス内保持で続けますが、再起動時に新規メッセージが' +
+            '投稿される可能性があります。DBファイルの権限を確認してください。',
+          {error: safeErrorMessage(err)},
+        );
+        liveMessageStore = new MemoryDiscordLiveMessageStore();
+      }
+      poster = new PersistentDiscordLivePoster({
+        token: config.discordBotToken,
+        channelId: config.discordLiveChannelId,
+        store: liveMessageStore,
+      });
+      discordLivePostEnabled = true;
+    }
     if (config.discordGuildId && config.discordVoiceChannelId) {
       discordVoice = new DiscordVoice(
         config.discordBotToken,
@@ -522,6 +555,11 @@ async function main(): Promise<void> {
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'unknown',
     sources: [...adapters.map(a => a.id), ...wsClients.map(c => c.sourceId)],
     deliveryMode: config.deliveryMode,
+    discordLive: {
+      post: discordLivePostEnabled,
+      voice: discordVoice !== null,
+      allowInDryRun: discordLiveGate.allowInDryRun,
+    },
     roles: {
       admin: config.adminToken !== null,
       operator: config.operatorToken !== null,
@@ -560,6 +598,13 @@ async function main(): Promise<void> {
     clearInterval(ingestTimer);
     if (liveTimer) clearInterval(liveTimer);
     discordVoice?.stop();
+    try {
+      liveMessageStore?.close();
+    } catch {
+      /*
+       * 💡 既に閉じている
+       */
+    }
     clearInterval(deliveryTimer);
     clearInterval(maintenanceTimer);
     for (const client of wsClients) client.stop();

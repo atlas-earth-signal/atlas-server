@@ -88,14 +88,48 @@ ATLAS_COMPAT_TOKEN_BOT_CLIENT=<別のランダム値>
   `ATLAS_PUBLIC_SOURCES` で公開面に出した経路は互換APIにも出る
   （公開判断は共通）。`dummy` はどのクライアントにも出ない。
 - EEW はクライアントごとに `ATLAS_COMPAT_EEW_<名前>=off|summary|full`
-  （既定 summary）。summary は表示用フィールドのみで、推定規模・深さ・
-  座標・報数・上流イベントID・区域別震度・到達予想は出ない。
-  一方で震源地名・発生時刻・警報／予報／取消／最終報の区分・
-  予想最大震度（`estScale`）・対象都道府県（`prefs`）は表示用として
-  出る（無認証アクセス有効時も同じ）。full は詳細再配信であり、
+  （既定 summary）。summary の範囲は下記「EEW summary 契約」で
+  固定する（無認証アクセス有効時も同じ）。full は詳細再配信であり、
   有効な EEW 経路すべての再配布許可がある場合のみ使うこと
   （起動時に警告）。
   `eewDelivery` は off のときだけ false。
+
+### EEW summary 契約
+
+互換APIの EEW summary は、既存クライアントの表示に必要な範囲を
+契約として出す。範囲を変える場合は契約変更として扱い、
+`src/compat.test.ts` の契約テスト（キー集合・取消報・詳細値の
+非漏洩）と本書を同時に更新すること。
+
+出すもの（表示用）:
+
+| フィールド | 内容 |
+|---|---|
+| `prefs` | 対象都道府県。警報対象（warnAreas）を優先し、空の予報級では予想震度分布の都道府県名だけを重複排除して出す |
+| `estScale` | 予想最大震度コード（10〜70、不明は -1） |
+| `hypocenter` / `region` / `title` | 震源地名（title は「緊急地震速報 <震源地名>」に合成） |
+| `originTime` / `time` | 発生時刻／発表時刻（JST テキスト形式） |
+| `isWarn` / `cancel` / `isFinal` / `isAssumption` | 警報／取消／最終報／仮定震源の区分 |
+| 封筒 | `kind` / `id` / `key`（ハッシュ化）/ `source` / `sources` / `receivedAt` / `updatedAt` / `severity` / `status` |
+
+出さないもの（キーは互換形のまま残し、値は null／空にする。
+元の値は DTO のどこにも含めない）:
+`body`・`magnitude`・`estMagnitude`（推定規模）・`depthKm`・
+`lat`・`lon`・`serial`（報数）・`eventId`（上流イベントID）・
+`areaScales`（区域別震度）・`areaArrivals`（到達予想）・
+`lgForecast`（長周期予報）。`key` はハッシュ化し、上流
+イベントIDを含めない。
+
+取消報は解決済みになるため REST 現在集合（`GET /v1/events`）には
+残らず、SSE ライブフレーム（同じ summary DTO、`cancel: true`）で
+届く。最終報・警報・予報の区分も同じ DTO で伝える。
+
+公開面（無認証の公開API・SSE・速報画像、`ATLAS_PUBLIC_EEW=summary`）
+の summary とは範囲が違う。公開面は対象都道府県・予想最大震度を
+出さない（`warnAreas` は空、`prefs` / `estScale` / `hypocenter` /
+`originTime` のキー自体が無く、区分は `eewState` で表す）。
+互換 summary の `prefs`・`estScale` は互換クライアント契約として
+のみ出すもので、公開面へ広げないこと。
 - 無認証アクセスは既定無効。公開リスナーと認証リスナーをプロキシで
   分離する構成でのみ `ATLAS_COMPAT_ALLOW_ANONYMOUS=on` を使う
   （公開経路のみ・EEW summary・IP単位レート制限

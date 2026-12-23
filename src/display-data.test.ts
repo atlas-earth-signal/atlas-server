@@ -457,6 +457,30 @@ describe('display DTO fields for other kinds', () => {
     expect(road.roadName).toBe('国道3号');
     expect(road.roadCause).toBe('冠水');
 
+    // 🚗 構造化諸元（規制延長は渋滞長ではない。速度・渋滞長は無い）。
+    const structured = dtoOf('road-closure', {
+      prefecture: '熊本県',
+      roadName: '国道3号',
+      roadSection: '熊本市～宇土市',
+      roadSectionStart: '熊本市',
+      roadSectionEnd: '宇土市',
+      roadCause: '冠水',
+      roadDirection: '上下線',
+      roadRestrictionType: '通行止',
+      roadCategory: '国道',
+      roadSectionLengthKm: 0.85,
+      restrictionStartedAt: '2026-12-23T10:00:00+09:00',
+      restrictionScheduledEndAt: null,
+    });
+    expect(structured.roadSectionLengthKm).toBe(0.85);
+    expect(structured.roadRestrictionType).toBe('通行止');
+    expect(structured.restrictionScheduledEndAt).toBeNull();
+    expect(structured.roadPrefecture).toBe('熊本県');
+    expect('congestionLengthKm' in structured).toBe(false);
+    expect('averageSpeedKmh' in structured).toBe(false);
+    // 💡 無関係な種別へは漏れない。
+    expect(dtoOf('quake', {roadName: '国道3号'}).roadName).toBeNull();
+
     const fdma = dtoOf('fdma-report', {
       reportNumber: 5,
       damage: {

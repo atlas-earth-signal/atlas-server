@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Persist the Discord live-post message ID in the database
+  (`discord_live_messages`) so restarts keep editing the existing
+  message instead of posting a new one. A deleted message (404) is
+  reposted once; transient edit failures keep the ID and retry.
+- Stop Discord live posting and voice announcements in dry-run mode
+  by default. They bypass the delivery queue, so they previously sent
+  for real even in dry-run. Set `ATLAS_DISCORD_ALLOW_IN_DRY_RUN=on`
+  to explicitly opt in while staying in dry-run; startup warns either
+  way when a destination is configured.
+- Document and test the compat API EEW summary contract (target
+  prefectures, estimated maximum intensity, hypocenter name, origin
+  time, warn/cancel/final flags) and how it differs from the public
+  summary, including cancel reports and detail-value non-leakage.
 - Fix public DTO field gating so console-read kinds (flood, tide-info,
   heat, sediment, lightning, warning family) receive their display
   fields, and validate `sourceUpdatedAt` as a timestamp.

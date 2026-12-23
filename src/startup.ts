@@ -12,6 +12,10 @@ import {
   WS_SOURCE_IDS,
 } from '@atlas-earth-signal/earth-signal-ingest';
 import {MASTER_DATASETS} from './compat-master-data.ts';
+import {
+  DISCORD_ALLOW_IN_DRY_RUN_ENV,
+  resolveDiscordLiveGate,
+} from './discord-live.ts';
 
 /**
  * ⚠️ coreのparseConfigを超える起動事前確認: 変数間の組み合わせ、
@@ -68,6 +72,7 @@ export const KNOWN_ENV_VARS: readonly string[] = [
   'ATLAS_DISCORD_LIVE_INTERVAL_SEC',
   'ATLAS_DISCORD_GUILD_ID',
   'ATLAS_DISCORD_VOICE_CHANNEL_ID',
+  'ATLAS_DISCORD_ALLOW_IN_DRY_RUN',
   'ATLAS_RETENTION_EVENT_DAYS',
   'ATLAS_RETENTION_RAW_DAYS',
   'ATLAS_RETENTION_RAW_PER_SOURCE',
@@ -465,6 +470,52 @@ export function validateStartup(
     warnings.push(
       'ATLAS_DISCORD_APPLICATION_ID のみ設定されています。' +
         'スラッシュコマンドを受けるには ATLAS_DISCORD_PUBLIC_KEY も必要です。',
+    );
+  }
+  /* 🔐 ライブ投稿・ボイス読み上げは配信キューとは別経路で直接送るため、
+     dry-run では既定で止める。実送信するには ATLAS_DELIVERY_MODE=live
+     か、明示 opt-in（ATLAS_DISCORD_ALLOW_IN_DRY_RUN=on）が必要。
+     従来は dry-run でも実送信されていたため、止まる場合は必ず知らせる。
+   */
+  const discordLiveGate = resolveDiscordLiveGate(env, config.deliveryMode);
+  if (discordLiveGate.invalidAllowValue) {
+    errors.push(
+      `${DISCORD_ALLOW_IN_DRY_RUN_ENV} は on か off で指定してください` +
+        '（on の場合のみ dry-run でも Discord ライブ投稿・ボイス読み上げを実送信します）。',
+    );
+  }
+  const discordLiveConfigured = Boolean(
+    config.discordLiveChannelId ||
+    (config.discordGuildId && config.discordVoiceChannelId),
+  );
+  if (
+    discordLiveConfigured &&
+    config.deliveryMode === 'dry-run' &&
+    !discordLiveGate.allowInDryRun
+  ) {
+    warnings.push(
+      'ATLAS_DELIVERY_MODE=dry-run のため、Discordライブ投稿とボイス読み上げは' +
+        '実送信されません（従来は dry-run でも実送信されていました）。' +
+        'dry-run のまま実送信する場合は ' +
+        `${DISCORD_ALLOW_IN_DRY_RUN_ENV}=on を明示してください。`,
+    );
+  }
+  if (
+    discordLiveConfigured &&
+    config.deliveryMode === 'dry-run' &&
+    discordLiveGate.allowInDryRun
+  ) {
+    warnings.push(
+      `${DISCORD_ALLOW_IN_DRY_RUN_ENV}=on のため、ATLAS_DELIVERY_MODE=dry-run ` +
+        'でも Discordライブ投稿とボイス読み上げは実送信されます' +
+        '（配信キューの通知は dry-run のまま送信されません）。',
+    );
+  }
+  if (discordLiveGate.allowInDryRun && !discordLiveConfigured) {
+    warnings.push(
+      `${DISCORD_ALLOW_IN_DRY_RUN_ENV}=on ですが、Discordライブ投稿・` +
+        'ボイス読み上げの宛先が未設定のため実送信先はありません。' +
+        '宛先を設定するか、この変数を外してください。',
     );
   }
 

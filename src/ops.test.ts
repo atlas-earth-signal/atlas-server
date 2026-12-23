@@ -99,6 +99,51 @@ describe('startup validation (Japanese, cause + fix)', () => {
     expect(warnings).not.toContain('ATLAS_DISCORD_GUILD_ID は ATLAS');
   });
 
+  test('dry-run suppresses discord live/voice unless explicitly allowed', () => {
+    const base = {
+      ATLAS_DISCORD_BOT_TOKEN: 'test-token',
+      ATLAS_DISCORD_LIVE_CHANNEL_ID: '123',
+      ATLAS_DISCORD_GUILD_ID: '456',
+      ATLAS_DISCORD_VOICE_CHANNEL_ID: '789',
+    };
+    // 🔐 dry-run 既定: 実送信されない旨と opt-in 方法を警告する。
+    const dryRun = validateStartup(base, parseConfig(base)).warnings.join('\n');
+    expect(dryRun).toContain('実送信されません');
+    expect(dryRun).toContain('ATLAS_DISCORD_ALLOW_IN_DRY_RUN=on');
+    // 💡 明示 opt-in: dry-run でも実送信される旨を警告する。
+    const allowed = {
+      ...base,
+      ATLAS_DISCORD_ALLOW_IN_DRY_RUN: 'on',
+    };
+    const allowedWarnings = validateStartup(
+      allowed,
+      parseConfig(allowed),
+    ).warnings.join('\n');
+    expect(allowedWarnings).toContain(
+      'でも Discordライブ投稿とボイス読み上げは実送信されます',
+    );
+    expect(allowedWarnings).not.toContain('実送信されません');
+    // 💡 live では dry-run 用の警告は出ない。
+    const live = {
+      ...base,
+      ATLAS_DELIVERY_MODE: 'live',
+    };
+    const liveWarnings = validateStartup(live, parseConfig(live)).warnings.join(
+      '\n',
+    );
+    expect(liveWarnings).not.toContain('ATLAS_DISCORD_ALLOW_IN_DRY_RUN');
+    // ⚠️ 不正な opt-in 値は起動エラー（安全側に倒す）。
+    const invalid = {...base, ATLAS_DISCORD_ALLOW_IN_DRY_RUN: 'yes'};
+    expect(
+      validateStartup(invalid, parseConfig(invalid)).errors.join('\n'),
+    ).toContain('ATLAS_DISCORD_ALLOW_IN_DRY_RUN は on か off');
+    // 💡 宛先なしの opt-in は無効な設定として警告する。
+    const orphan = {ATLAS_DISCORD_ALLOW_IN_DRY_RUN: 'on'};
+    expect(
+      validateStartup(orphan, parseConfig(orphan)).warnings.join('\n'),
+    ).toContain('実送信先はありません');
+  });
+
   test('opt-in source enabled warns it stays internal by default', () => {
     const env = {ATLAS_SOURCES: 'power-outage,usgs'};
     const {warnings} = validateStartup(env, parseConfig(env));
