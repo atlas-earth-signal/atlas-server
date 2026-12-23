@@ -72,6 +72,27 @@ describe('compat hardening', () => {
 });
 
 describe('http hardening', () => {
+  test('compat disabled: /health and /v1/* are 404, not console SPA', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'atlas-console-'));
+    writeFileSync(join(root, 'index.html'), '<html>ok</html>');
+    const store = new Store(':memory:');
+    const app = createApp({
+      store,
+      config: parseConfig({}),
+      logger: silent,
+      consoleDir: root,
+    });
+    for (const path of ['/health', '/v1/events', '/v1/status', '/v1/master']) {
+      const res = await app.handle(new Request(`http://x${path}`));
+      expect([path, res.status]).toEqual([path, 404]);
+    }
+    // 💡 本体の死活確認は /healthz のまま。
+    const healthz = await app.handle(new Request('http://x/healthz'));
+    expect(healthz.status).toBe(200);
+    expect(await healthz.json()).toEqual({status: 'ok'});
+    store.close();
+  });
+
   test('EventHub replay with future id is a gap (restart)', () => {
     const hub = new EventHub(10);
     hub.publish('event', {n: 1});

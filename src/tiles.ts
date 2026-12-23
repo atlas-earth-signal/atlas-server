@@ -16,7 +16,7 @@ import {SqliteDatabase} from '@atlas-earth-signal/earth-signal-core';
  * PMTilesは検討して見送った: 利点（1ファイル、静的ホスティング）は、
  * 既にSQLiteを動かすサーバーではMBTilesで既にカバーでき、HTTP range
  * リクエストのディレクトリ解析（またはクライアントライブラリ）が必要なため。
- * ライセンス済みデータからのタイル構築はdocs/self-hosted-tiles.md参照。
+ * タイル構築はライセンス済みデータから運用者が行う。
  * タイルデータはATLASに同梱しない。
  *
  * タイルはコンソール自体や/api/v1/console-configと同様に無認証配信される:

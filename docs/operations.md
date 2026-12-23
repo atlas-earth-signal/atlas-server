@@ -1,8 +1,9 @@
 # ATLAS 運用手順
 
 実運用（起動・設定・監視・バックアップ・障害対応・更新）の手順書。
-設計の背景は [DESIGN.md](../DESIGN.md)、設定項目の全リストは
-[.env.example](../.env.example) を参照。
+設定項目の全リストは [.env.example](../.env.example) を参照。
+情報源ごとの取得条件・再配布条件は取得側パッケージのドキュメントが正で、
+本書では扱わない。
 
 ## 1. 起動と停止
 
@@ -11,21 +12,23 @@ npm がインストールされていること。SQLite は Node 標準の
 `node:sqlite` を使うため、別途 DB サーバーは不要。
 
 ```sh
-npm ci                  # package-lock.json どおりに依存を入れる（npm workspaces）
-npm run build           # tsc ビルド + Webコンソールビルド
+npm install             # 依存を入れる（GitHub Packages の認証が必要）
+npm run build           # tsc ビルド（コンソール静的ファイルは含まない）
 npm start               # node で起動: サーバー + 取得 + 配信（既定は dry-run）
-# npm run dev           # 開発用起動
 ```
 
 - 既定では `127.0.0.1:8787` で待ち受け、配信は dry-run（送信しない）。
-- 死活確認: `curl http://127.0.0.1:8787/healthz` → `{"status":"ok"}`
+- 死活確認: `curl http://127.0.0.1:8787/healthz` → `{"status":"ok"}`。
+  互換API有効時のみ `GET /health`（`{ok, version}`）も使える
+  （無効時は404。docs/compat-api.md 参照）。
 - 停止は SIGINT / SIGTERM（Ctrl-C、`systemctl stop` 等）。進行中の
   取得・配信を最大10秒待ってから終了する。配信待ちジョブは SQLite に
   残り、次回起動時に再開される。
-- サーバー配置は `npm run build` の成果物（tsc 出力と
-  `console-dist`）をリポジトリ／`node_modules` ごと配置し、
-  Node で起動する。Windows デスクトップ向けには単体実行ファイル版
-  （[windows-exe.md](windows-exe.md)）もある。PNG 速報画像の
+- サーバー配置は `npm run build` の成果物（tsc 出力）を
+  `node_modules` ごと配置し、Node で起動する。Webコンソールは
+  別途ビルドした静的ファイルを `ATLAS_CONSOLE_DIR` で指定する
+  （未指定時は `console-dist/` を探し、無ければAPIのみで起動する）。
+  PNG 速報画像の
   任意依存 `@resvg/resvg-js` が無い場合は SVG にフォールバックする。
 
 systemd で常駐させる場合の例（パスとユーザーは環境に合わせる）:
@@ -85,8 +88,8 @@ DBオープン失敗も、取得・配信を始める前に検出して終了す
   telecom-outage / power-outage / bmkg / evac-portal / mlit-road /
   nowphas の8経路）を
   明示的に有効化した（既定では公開面に出ず管理面のみ。
-  `ATLAS_PUBLIC_SOURCES` で公開した場合も警告。docs/data-sources.md、
-  docs/source-coverage.md 参照）
+  `ATLAS_PUBLIC_SOURCES` で公開した場合も警告。観測のみの xroad も
+  既定無効で、有効化すると警告が出る）
 - `ATLAS_PUBLIC_EEW=full`（EEWを公開面にそのまま再配信）、
   `ATLAS_CORS_ORIGINS` 設定（許可オリジンの列挙）
 - 実配信（live）で承認ゲートが無効（通知が自動送信される）
@@ -109,7 +112,7 @@ DBオープン失敗も、取得・配信を始める前に検出して終了す
   有効化しても既定では公開面に出ず、`ATLAS_PUBLIC_SOURCES` で
   明示公開する。`ATLAS_INTERNAL_SOURCES` で通常公開の情報源も
   隠せる。EEWは `ATLAS_PUBLIC_EEW`（既定summary=表示用要約のみ）。
-  詳細は docs/source-coverage.md。
+  既定無効経路の内訳は .env.example の `ATLAS_SOURCES` 参照。
 - 公開APIは別ドメインのサイトからも使える: CORS許可オリジン
   （`ATLAS_CORS_ORIGINS`、既定無効）、ETag/Cache-Control＋304、
   IP単位レート制限（429＋Retry-After、認証済みは対象外。
@@ -270,9 +273,10 @@ npm run restore -- ./backups/atlas-backup-YYYYMMDD-HHMMSS.db --force
 ## 7. 更新（アップグレード）
 
 1. バックアップを取り、復元ドリルを通す。
-2. 新しいコードを取得し `npm ci`、`npm run verify`
-   （公開前チェック・境界・型・テスト・コンソールビルド）。
-3. `npm run build` で tsc 出力とコンソールを再ビルドする。
+2. 新しいコードを取得し `npm install`、`npm run verify`
+   （公開前チェック・lint・型・ビルド・テスト）。
+3. `npm run build` で tsc 出力を再ビルドする（コンソール静的
+   ファイルは別途更新し、`ATLAS_CONSOLE_DIR` の配置を差し替える）。
 4. サーバーを再起動する。DBマイグレーションは起動時に自動適用
 される（**後方互換は保証しない**。以前のバージョンに戻す場合は手順1の
    バックアップからDBも復元する）。
@@ -287,8 +291,9 @@ npm outdated   # 更新可能な依存
 npm update     # package-lock.json の範囲で更新（更新後は npm run verify）
 ```
 
-- 実行時依存は最小限（React/ReactDOM はコンソールのみ、
-  `@resvg/resvg-js` は任意依存）。Node.js 本体の更新も定期的に行う。
+- 実行時依存は最小限（`@resvg/resvg-js` は任意依存で、
+  無ければ速報画像はSVGにフォールバックする）。
+  Node.js 本体の更新も定期的に行う。
 - 月次程度で `npm audit` / `npm outdated` を確認し、更新は
   バックアップ取得後に行う。CIで `npm run verify` を回すこと。
 
@@ -310,7 +315,7 @@ npm update     # package-lock.json の範囲で更新（更新後は npm run ver
 
 | 症状 | 確認すること |
 |---|---|
-| コンソールが表示されない | `npm run build:console` 済みか。起動ログの警告を見る |
+| コンソールが表示されない | `ATLAS_CONSOLE_DIR` の静的ファイル配置と起動ログの警告を見る |
 | 地図が模式図になる | タイル取得失敗（オフライン/提供元障害）か `ATLAS_MAP_TILES=off`。帰属表示とあわせて確認 |
 | 通知が来ない | dry-runでないか、重要度閾値、集約待ち、承認待ち、購読設定。`delivery-decisions` で判定を見る |
 | 通知が多すぎる | 集約がoffでないか、即時閾値（tile系は high でも個別配信）。`ATLAS_DELIVERY_IMMEDIATE_SEVERITY=critical` 等 |

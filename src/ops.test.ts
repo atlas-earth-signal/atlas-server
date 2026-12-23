@@ -1,6 +1,12 @@
 import {describe, test} from 'node:test';
 import {expect} from 'expect';
-import {existsSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {
@@ -10,7 +16,11 @@ import {
   parseConfig,
 } from '@atlas-earth-signal/earth-signal-core';
 import {createApp} from './app.ts';
-import {formatConfigProblems, validateStartup} from './startup.ts';
+import {
+  KNOWN_ENV_VARS,
+  formatConfigProblems,
+  validateStartup,
+} from './startup.ts';
 import {redactSensitiveText} from './redact.ts';
 import {buildOpsStatus, jstIso} from './ops-status.ts';
 import {backupDb, inspectDb, restoreDb, restoreDrill} from './ops-db.ts';
@@ -46,6 +56,47 @@ describe('startup validation (Japanese, cause + fix)', () => {
     const {warnings} = validateStartup(env, parseConfig(env));
     expect(warnings.join('\n')).toContain('ATLAS_PROT');
     expect(warnings.join('\n')).toContain('タイプミス');
+  });
+
+  test('.env.example variables are all known (no false typo warnings)', () => {
+    // ⚙️ .env.example に載せた変数が「未知の変数」警告にならないこと。
+    const text = readFileSync(
+      new URL('../.env.example', import.meta.url),
+      'utf8',
+    );
+    const names = [...text.matchAll(/^#?\s*(ATLAS_[A-Z0-9_]+)=/gm)].map(
+      m => m[1]!,
+    );
+    expect(names.length).toBeGreaterThan(50);
+    for (const name of names) {
+      const known =
+        KNOWN_ENV_VARS.includes(name) ||
+        /^ATLAS_COMPAT_(TOKEN|EEW|SOURCES|MASTERS|RATE_LIMIT)_[A-Z0-9_]+$/.test(
+          name,
+        );
+      expect([name, known]).toEqual([name, true]);
+    }
+  });
+
+  test('discord live/voice without bot token or pair warns', () => {
+    const live = {ATLAS_DISCORD_LIVE_CHANNEL_ID: '123'};
+    expect(
+      validateStartup(live, parseConfig(live)).warnings.join('\n'),
+    ).toContain('Discordライブ投稿は行われません');
+    const voiceHalf = {ATLAS_DISCORD_GUILD_ID: '123'};
+    expect(
+      validateStartup(voiceHalf, parseConfig(voiceHalf)).warnings.join('\n'),
+    ).toContain('両方が必要');
+    const voice = {
+      ATLAS_DISCORD_GUILD_ID: '123',
+      ATLAS_DISCORD_VOICE_CHANNEL_ID: '456',
+    };
+    const warnings = validateStartup(voice, parseConfig(voice)).warnings.join(
+      '\n',
+    );
+    expect(warnings).toContain('読み上げは行われません');
+    // 💡 既知変数なのでタイプミス警告にはならない。
+    expect(warnings).not.toContain('ATLAS_DISCORD_GUILD_ID は ATLAS');
   });
 
   test('opt-in source enabled warns it stays internal by default', () => {

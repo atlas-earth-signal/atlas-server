@@ -87,20 +87,22 @@ export function buildOpsStatus(
 ): OpsStatus {
   const warnings: string[] = [];
   const enabled = enabledSourceIds(config);
-  const optInPublic = config.publicSources.filter(id =>
-    OPT_IN_SOURCE_IDS.includes(id),
+  const optInPublic = config.publicSources.filter(
+    id =>
+      OPT_IN_SOURCE_IDS.includes(id) &&
+      sourceMeta(id)?.publicVisibility === 'internal_only',
   );
   if (optInPublic.length) {
     warnings.push(
       `再配布条件のため既定では非公開の情報源（${optInPublic.join(', ')}）が ` +
         'ATLAS_PUBLIC_SOURCES で無認証の公開面に公開されています。' +
-        '提供元の利用条件の範囲内か確認してください（docs/data-sources.md）。',
+        '提供元の利用条件の範囲内か確認してください。',
     );
   }
   if (config.publicEew === 'full') {
     warnings.push(
       'ATLAS_PUBLIC_EEW=full のため緊急地震速報が公開面にそのまま再配信されています。' +
-        '再配布許可の範囲内か確認してください（docs/data-sources.md）。',
+        '再配布許可の範囲内か確認してください。',
     );
   }
   if (

@@ -4,8 +4,8 @@ ATLAS is designed to be publishable (MIT code, no personal
 infrastructure details, safe defaults), but making the repository
 public and running a public instance are separate decisions with
 separate obligations. This checklist covers both. The per-source
-data terms behind the defaults are in
-[data-sources.md](data-sources.md).
+data terms behind the defaults are documented in the ingest package,
+not in this repository.
 
 ## Before making the repository public
 
@@ -18,7 +18,7 @@ Code-side (done in-repo, keep them green):
       not a substitute for GitHub secret scanning below.
 - [ ] README disclaimer, LICENSE (MIT), SECURITY.md, and
       THIRD_PARTY_LICENSES.md are present and current.
-- [ ] Opt-in source list matches [data-sources.md](data-sources.md):
+- [ ] Opt-in source list matches the ingest package documentation:
       sources without a redistribution licence are off by default.
 - [ ] No real credentials, webhook URLs, hostnames, or operator data
       in issues, PR descriptions, or release notes you are about to
@@ -50,9 +50,10 @@ Publishing code does not grant rights in upstream data. A public
 instance redistributes whatever it serves:
 
 - [ ] Only enable sources whose terms allow your redistribution
-      scope ([data-sources.md](data-sources.md)). Opt-in sources
+      scope. Opt-in sources
       (evac-yahoo, soramame, telecom-outage, power-outage, bmkg,
-      evac-portal, mlit-road, nowphas) need a deliberate decision.
+      evac-portal, mlit-road, nowphas) need a deliberate decision;
+      xroad is also off by default (observation only, no events).
       Enabling one alone does not publish it: opt-in sources are
       internal on the unauthenticated surfaces by default and appear
       there only when also listed in `ATLAS_PUBLIC_SOURCES`.
@@ -65,8 +66,8 @@ instance redistributes whatever it serves:
 - [ ] Poll intervals left as shipped (per-source intervals, jitter,
       backoff, circuit breaker). Do not shorten them: many public
       instances polling aggressively can get a provider to block
-      everyone. See the load notes in
-      [data-sources.md](data-sources.md).
+      everyone. See the load notes in the ingest package
+      documentation.
 - [ ] Map tiles: browser fetches provider tiles directly; never
       bulk-download or proxy them. Custom/self-hosted layers need
       attribution (`ATLAS_MAP_TILE_ATTRIBUTION` is enforced;

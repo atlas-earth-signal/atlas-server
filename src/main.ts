@@ -434,11 +434,19 @@ async function main(): Promise<void> {
    */
   let liveTimer: ReturnType<typeof setInterval> | null = null;
   let discordVoice: DiscordVoice | null = null;
-  if (config.discordBotToken && config.discordLiveChannelId) {
-    const poster = new DiscordLivePoster(
-      config.discordBotToken,
-      config.discordLiveChannelId,
-    );
+  // 💡 ライブ投稿とボイス読み上げは独立した opt-in。読み上げだけを
+  // 設定した場合も動くよう、どちらか一方でもあれば tick を回す。
+  if (
+    config.discordBotToken &&
+    (config.discordLiveChannelId ||
+      (config.discordGuildId && config.discordVoiceChannelId))
+  ) {
+    const poster = config.discordLiveChannelId
+      ? new DiscordLivePoster(
+          config.discordBotToken,
+          config.discordLiveChannelId,
+        )
+      : null;
     if (config.discordGuildId && config.discordVoiceChannelId) {
       discordVoice = new DiscordVoice(
         config.discordBotToken,
@@ -460,7 +468,7 @@ async function main(): Promise<void> {
         sourceId: a.id,
         health: store.getSourceState(a.id).health,
       }));
-      void poster.update({events, sources, now: new Date()}).catch(err => {
+      void poster?.update({events, sources, now: new Date()}).catch(err => {
         logger.error('Discordライブ投稿に失敗しました', {
           error: safeErrorMessage(err),
         });

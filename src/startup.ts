@@ -64,6 +64,10 @@ export const KNOWN_ENV_VARS: readonly string[] = [
   'ATLAS_DISCORD_BOT_TOKEN',
   'ATLAS_DISCORD_PUBLIC_KEY',
   'ATLAS_DISCORD_APPLICATION_ID',
+  'ATLAS_DISCORD_LIVE_CHANNEL_ID',
+  'ATLAS_DISCORD_LIVE_INTERVAL_SEC',
+  'ATLAS_DISCORD_GUILD_ID',
+  'ATLAS_DISCORD_VOICE_CHANNEL_ID',
   'ATLAS_RETENTION_EVENT_DAYS',
   'ATLAS_RETENTION_RAW_DAYS',
   'ATLAS_RETENTION_RAW_PER_SOURCE',
@@ -279,28 +283,42 @@ export function validateStartup(
         '（テスト用仮情報源は公開面に出さない設計です）。',
     );
   }
-  const optInPublic = config.publicSources.filter(id =>
-    OPT_IN_SOURCE_IDS.includes(id),
+  const optInPublic = config.publicSources.filter(
+    id =>
+      OPT_IN_SOURCE_IDS.includes(id) &&
+      SOURCES.find(src => src.id === id)?.publicVisibility === 'internal_only',
   );
   if (optInPublic.length) {
     warnings.push(
       `再配布条件のため既定では非公開の情報源（${optInPublic.join(', ')}）が ` +
         'ATLAS_PUBLIC_SOURCES で公開面（無認証のコンソール・公開API・SSE・速報画像）に公開されます。' +
         '各提供元の利用条件で、想定する公開・再配布の範囲が許されているか確認してください' +
-        '（docs/data-sources.md）。',
+        '。',
     );
   }
   if (explicit) {
-    const optInInternal = config.enabledSources.filter(
+    const optInEnabled = config.enabledSources.filter(
       id =>
         OPT_IN_SOURCE_IDS.includes(id) && !config.publicSources.includes(id),
+    );
+    // 💡 xroad は観測のみでイベントを生成せず公開面の可視性も公開のため、
+    // 「公開面には出ない」とは言えない。内部専用の経路だけを対象にする。
+    const optInInternal = optInEnabled.filter(
+      id =>
+        SOURCES.find(src => src.id === id)?.publicVisibility ===
+        'internal_only',
     );
     if (optInInternal.length) {
       warnings.push(
         `再配布条件のため既定無効の情報源（${optInInternal.join(', ')}）が有効です。` +
           '公開面には出ず、管理面（トークン必須）と配信先のみに使われます。' +
-          '公開する場合は ATLAS_PUBLIC_SOURCES への明示指定と提供元条件の確認が必要です' +
-          '（docs/data-sources.md）。',
+          '公開する場合は ATLAS_PUBLIC_SOURCES への明示指定と提供元条件の確認が必要です。',
+      );
+    }
+    if (optInEnabled.includes('xroad')) {
+      warnings.push(
+        'xroad が有効です。観測の取得・検証のみでイベントは生成しません' +
+          '（公開面の情報源一覧には表示されます）。',
       );
     }
   }
@@ -308,7 +326,7 @@ export function validateStartup(
     warnings.push(
       'ATLAS_PUBLIC_EEW=full のため緊急地震速報が公開API・SSE・速報画像に' +
         'そのまま再配信されます。有効なEEW経路すべてについて再配布の許可が' +
-        'ある場合のみ使ってください（docs/data-sources.md）。' +
+        'ある場合のみ使ってください。' +
         '表示のみなら summary（既定）で足ります。',
     );
   }
@@ -419,6 +437,31 @@ export function validateStartup(
         'ATLAS_DISCORD_APPLICATION_ID が未設定です。コマンド登録時に必要になるため設定を推奨します。',
     );
   }
+  if (config.discordLiveChannelId && !config.discordBotToken) {
+    warnings.push(
+      'ATLAS_DISCORD_LIVE_CHANNEL_ID が設定されていますが ATLAS_DISCORD_BOT_TOKEN が未設定のため、' +
+        'Discordライブ投稿は行われません。botトークンを設定するか、この変数を外してください。',
+    );
+  }
+  if (
+    (config.discordGuildId || config.discordVoiceChannelId) &&
+    !(config.discordGuildId && config.discordVoiceChannelId)
+  ) {
+    warnings.push(
+      'Discordボイス読み上げには ATLAS_DISCORD_GUILD_ID と ATLAS_DISCORD_VOICE_CHANNEL_ID の両方が必要です。' +
+        '片方だけでは読み上げは行われません。',
+    );
+  }
+  if (
+    config.discordGuildId &&
+    config.discordVoiceChannelId &&
+    !config.discordBotToken
+  ) {
+    warnings.push(
+      'Discordボイス読み上げの宛先が設定されていますが ATLAS_DISCORD_BOT_TOKEN が未設定のため、' +
+        '読み上げは行われません。botトークンを設定するか、宛先設定を外してください。',
+    );
+  }
   if (config.discordApplicationId && !config.discordPublicKey) {
     warnings.push(
       'ATLAS_DISCORD_APPLICATION_ID のみ設定されています。' +
@@ -508,8 +551,9 @@ export function validateStartup(
   }
   if (opts.consoleDir && !existsSync(resolve(opts.consoleDir, 'index.html'))) {
     warnings.push(
-      'Webコンソールが未ビルドです（console-dist/index.html がありません）。' +
-        'APIのみで起動します。コンソールを使う場合は npm run build:console を実行して再起動してください。',
+      'Webコンソールの静的ファイルが見つかりません（index.html がありません）。' +
+        'APIのみで起動します。コンソールを使う場合はビルド済み静的ファイルの場所を ' +
+        'ATLAS_CONSOLE_DIR で指定して再起動してください。',
     );
   }
 
@@ -558,14 +602,14 @@ export function validateStartup(
           `互換クライアント ${client.name} に再配布条件のため既定では非公開の情報源` +
             `（${grantedInternal.join(', ')}）が明示許可されています。` +
             'このクライアントへの再配布が各提供元の利用条件で許されているか確認してください' +
-            '（docs/data-sources.md）。',
+            '。',
         );
       }
       if (client.eewMode === 'full') {
         warnings.push(
           `互換クライアント ${client.name} へ緊急地震速報が詳細付き（full）で再配信されます。` +
             '有効なEEW経路すべてについてデータ再配布の許可がある場合のみ使ってください' +
-            '（docs/data-sources.md）。表示のみなら summary（既定）で足ります。',
+            '。表示のみなら summary（既定）で足ります。',
         );
       }
       if (client.masters !== null) {
@@ -583,7 +627,7 @@ export function validateStartup(
       warnings.push(
         'ATLAS_COMPAT_ALLOW_ANONYMOUS=on のため互換APIが無認証でも読めます' +
           '（公開経路のみ・EEWはsummary）。公開リスナーと認証リスナーを分離する構成でのみ' +
-          '使ってください（docs/compat-api.md）。',
+          '使ってください（docs/compat-api.md 参照）。',
       );
     }
     for (const name of config.compatMasterInternal) {
@@ -744,7 +788,7 @@ function translateProblem(p: string): string | null {
   if (p.startsWith('ATLAS_COMPAT_API=on requires')) {
     return (
       'ATLAS_COMPAT_API=on には ATLAS_COMPAT_CLIENTS にクライアントを1つ以上指定し、' +
-      '対応する ATLAS_COMPAT_TOKEN_<名前> を設定してください（docs/compat-api.md）。'
+      '対応する ATLAS_COMPAT_TOKEN_<名前> を設定してください（docs/compat-api.md 参照）。'
     );
   }
   if (

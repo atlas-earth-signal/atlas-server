@@ -75,7 +75,9 @@ ATLAS_COMPAT_TOKEN_BOT_CLIENT=<別のランダム値>
 - 既定で見えるのは公開面ポリシーで公開の経路のみ。再配布条件のため
   opt-in の8経路（evac-portal / evac-yahoo / power-outage /
   telecom-outage / bmkg / soramame / mlit-road / nowphas）は、
-  有効化していても互換APIには出ない。出す場合はクライアントごとに
+  有効化していても互換APIには出ない（観測のみでイベントを生成しない
+  xroad は公開可視性のため `/v1/status` の sources には出るが、
+  イベントは出ない）。出す場合はクライアントごとに
   明示許可する（起動時に警告が出る。提供元条件の確認が前提）:
 
   ```sh
@@ -86,9 +88,12 @@ ATLAS_COMPAT_TOKEN_BOT_CLIENT=<別のランダム値>
   （公開判断は共通）。`dummy` はどのクライアントにも出ない。
 - EEW はクライアントごとに `ATLAS_COMPAT_EEW_<名前>=off|summary|full`
   （既定 summary）。summary は表示用フィールドのみで、推定規模・深さ・
-  座標・報数・イベントID・区域別震度は出ない。full は詳細再配信であり、
+  座標・報数・上流イベントID・区域別震度・到達予想は出ない。
+  一方で震源地名・発生時刻・警報／予報／取消／最終報の区分・
+  予想最大震度（`estScale`）・対象都道府県（`prefs`）は表示用として
+  出る（無認証アクセス有効時も同じ）。full は詳細再配信であり、
   有効な EEW 経路すべての再配布許可がある場合のみ使うこと
-  （起動時に警告。docs/data-sources.md の EEW 節参照）。
+  （起動時に警告）。
   `eewDelivery` は off のときだけ false。
 - 無認証アクセスは既定無効。公開リスナーと認証リスナーをプロキシで
   分離する構成でのみ `ATLAS_COMPAT_ALLOW_ANONYMOUS=on` を使う
@@ -130,8 +135,7 @@ taiwan-admin / marine-areas / aegis-boundaries。
   コード順序固定）。クライアント側の表と食い違う場合は
   `ATLAS_MASTER_DIR/forecast-capitals.json`（47件の
   `{city, office, lat, lon}`）で上書きできる。
-- 取得元の規約確認は docs/data-sources.md の
-  「Runtime master datasets」節に記録してある。
+- 取得元の規約確認は取得側パッケージのドキュメントに記録してある。
 
 ## 切替時の注意
 

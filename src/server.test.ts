@@ -277,6 +277,12 @@ describe('RBAC permission table', () => {
     ],
     [
       'GET',
+      '/api/v1/ops/status',
+      null,
+      {anonymous: 401, viewer: 403, operator: 200, admin: 200},
+    ],
+    [
+      'GET',
       '/api/v1/deliveries',
       null,
       {anonymous: 401, viewer: 403, operator: 200, admin: 200},

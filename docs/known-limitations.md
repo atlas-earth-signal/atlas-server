@@ -2,8 +2,7 @@
 
 Areas that are implemented but not yet verified against live
 upstreams, or deliberately left incomplete. Per-source coverage and
-terms are in [source-coverage.md](source-coverage.md) and
-[data-sources.md](data-sources.md).
+terms are documented in the ingest package, not in this repository.
 
 - dmdss live connection (no credential in the development
   environment) and its structured detail extraction.

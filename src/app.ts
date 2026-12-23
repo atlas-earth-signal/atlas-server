@@ -1510,6 +1510,16 @@ export function createApp(deps: AppDeps) {
           405,
         );
       }
+      // 🔌 互換API無効時の /health・/v1/* は、コンソールのSPA
+      // フォールバックで200（index.html）にせず通常の404にする
+      // （docs/compat-api.md の記載どおり）。
+      if (path === '/health' || path.startsWith('/v1/')) {
+        return errorJson(
+          'NOT_FOUND',
+          '指定されたパスが存在しません。パスを確認してください。',
+          404,
+        );
+      }
       if (path.startsWith('/api/')) {
         return errorJson(
           'NOT_FOUND',

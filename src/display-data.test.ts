@@ -5,7 +5,11 @@
 import {describe, test} from 'node:test';
 import {expect} from 'expect';
 import type {AtlasEvent} from '@atlas-earth-signal/earth-signal-core';
-import {publicEventDto, resolvePublicPolicy} from './public-policy.ts';
+import {
+  maskEewSummary,
+  publicEventDto,
+  resolvePublicPolicy,
+} from './public-policy.ts';
 import {adminEventDto} from './server-http.ts';
 import {outageCardMetadata, withOutageCardMetadata} from './outage-card.ts';
 
@@ -474,6 +478,63 @@ describe('display DTO fields for other kinds', () => {
     });
     expect(global.globalAlertLevel).toBe('Orange');
     expect(global.mmi).toBe(6.5);
+  });
+
+  test('console-read kinds get their DTO fields (flood/tide-info/heat)', () => {
+    // 🖥️ コンソール右パネルが読む種別とDTOの種別ゲートを揃える。
+    const flood = dtoOf('flood', {
+      levelM: 4.2,
+      state: '氾濫危険水位超過',
+      rain10m: 12,
+      floodDangerLevelM: 4.0,
+      stationName: '熊本観測所',
+      riverName: '白川',
+    });
+    expect(flood.riverLevelM).toBe(4.2);
+    expect(flood.riverState).toBe('氾濫危険水位超過');
+    expect(flood.riverRain10mMm).toBe(12);
+    expect(flood.floodDangerLevelM).toBe(4.0);
+    expect(flood.stationName).toBe('熊本観測所');
+    expect(flood.riverName).toBe('白川');
+
+    const tideInfo = dtoOf('tide-info', {
+      levelCm: 180,
+      departureCm: 20,
+      maxLevelCm: 200,
+    });
+    expect(tideInfo.tideLevelCm).toBe(180);
+    expect(tideInfo.tideDepartureCm).toBe(20);
+    expect(tideInfo.tideMaxLevelCm).toBe(200);
+
+    expect(dtoOf('heat', {tempMax: 36, wbgt: 31}).tempMax).toBe(36);
+    expect(dtoOf('heat', {wbgt: 31}).wbgtMax).toBe(31);
+    expect(dtoOf('sediment', {phenomena: ['土砂災害警戒']}).phenomena).toEqual([
+      '土砂災害警戒',
+    ]);
+    expect(dtoOf('warning', {weather: ['雨'], tempMax: 20}).weather).toEqual([
+      '雨',
+    ]);
+    expect(dtoOf('userquake', {mmi: 5}).mmi).toBe(5);
+    expect(dtoOf('fdma-report', {edition: 3}).reportNumber).toBe(3);
+  });
+
+  test('sourceUpdatedAt is validated, EEW mask keeps cancel flags', () => {
+    expect(
+      dtoOf('quake', {sourceUpdatedAt: 'not-a-date'}).sourceUpdatedAt,
+    ).toBeNull();
+    expect(
+      dtoOf('quake', {sourceUpdatedAt: '2026-12-16T11:13:07+09:00'})
+        .sourceUpdatedAt,
+    ).toBe('2026-12-16T11:13:07+09:00');
+    // 🌋 summaryマスクでも取消・警報の真偽は残し、詳細は落とす。
+    const masked = maskEewSummary(
+      event({metadata: {...EEW_METADATA, isCancel: true}}),
+    );
+    expect(masked.metadata.isCancel).toBe(true);
+    expect(masked.metadata.isWarn).toBe(true);
+    expect(masked.metadata.serial).toBeUndefined();
+    expect(masked.metadata.warnAreas).toBeUndefined();
+    expect(masked.magnitude).toBeNull();
   });
 
   test('stray metadata does not surface on unrelated kinds', () => {

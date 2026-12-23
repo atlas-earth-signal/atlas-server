@@ -23,12 +23,12 @@ import {
  *   3. カタログ既定       -> opt-inソース（再配布条件が制限付き）と
  *      dummyはinternal_only、それ以外は公開。したがってopt-inソースの
  *      有効化だけでは公開されず、公開は別途明示的な判断である
- *      （docs/data-sources.md参照）。
+ *      （提供元ごとの条件確認が前提）。
  * 未知のソースidは内部扱い（判定材料にも公開にも決してしない）。
  *
  * EEW（kind=eew）は、表示／通知利用が許可される中継でもEEWデータ再配布が
  * 制限される場合があるため、ATLAS_PUBLIC_EEWでも追加でゲートされる
- * （docs/data-sources.md）:
+ * （提供元ごとの条件確認が前提）:
  *   off     = EEWを公開面から完全に隠す
  *   summary = 表示フィールドのみ（地域から合成したタイトル、
  *             severity/status/時刻/帰属表示。本文、マグニチュード、
@@ -73,6 +73,11 @@ export function maskEewSummary(event: AtlasEvent): AtlasEvent {
      * 残す。取消後も全画面表示が続く事故を防ぐため。
      */
     metadata: {
+      // 💡 取消・最終報・警報の真偽だけは残す。速報カード描画が
+      // isCancel を読むため、落とすと取消報が「発表中」に見える。
+      isCancel: event.metadata?.isCancel === true,
+      isFinal: event.metadata?.isFinal === true,
+      isWarn: event.metadata?.isWarn === true,
       eewState:
         event.metadata?.isCancel === true
           ? 'cancelled'
@@ -251,6 +256,14 @@ function isoText(value: unknown): string | null {
 }
 
 /**
+ * ✅ ISO時刻として読める文字列だけを通す（表記は元のまま保持する）。
+ */
+function isoTextPreserving(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > 64) return null;
+  return Number.isNaN(Date.parse(value)) ? null : value;
+}
+
+/**
  * ✅ 文字列配列を検証・重複除去・上限付きで通す。
  */
 function textList(
@@ -384,10 +397,7 @@ export function publicEventDto(
     // 管理者専用のまま。
     magnitudeType: magnitudeTypeOf(e.metadata),
     reviewStatus: reviewStatusOf(e.metadata),
-    sourceUpdatedAt:
-      typeof e.metadata?.sourceUpdatedAt === 'string'
-        ? e.metadata.sourceUpdatedAt
-        : null,
+    sourceUpdatedAt: isoTextPreserving(e.metadata?.sourceUpdatedAt),
     // 🌋 観測点別震度・津波区分・最大震度は表示用に公開する。
     // EEW summaryマスキングが先にメタデータを消すため、そこでは
     // 空/nullになる（EEWデータ再配布制限を維持）。
@@ -423,7 +433,9 @@ export function publicEventDto(
     areaScales,
     // 🚨 停電表示用（戸数・前回戸数・事業者・市区町村）。
     households: isOutage
-      ? intInRange(e.metadata?.households, 0, 100_000_000)
+      ? (intInRange(e.metadata?.households, 0, 100_000_000) ??
+        intInRange(e.metadata?.outageHouseholds, 0, 100_000_000) ??
+        intInRange(e.metadata?.affectedHouseholds, 0, 100_000_000))
       : null,
     previousHouseholds: isOutage
       ? intInRange(e.metadata?.previousHouseholds, 0, 100_000_000)
@@ -468,6 +480,9 @@ export function publicEventDto(
           }
         : null,
     phenomena: [
+      'sediment',
+      'lightning',
+      'traffic-anomaly',
       'warning',
       'marine-warning',
       'marine-forecast',
@@ -488,6 +503,9 @@ export function publicEventDto(
       ? textList(e.metadata?.phenomena, 8, 100)
       : [],
     detailAreas: [
+      'sediment',
+      'lightning',
+      'traffic-anomaly',
       'warning',
       'marine-warning',
       'marine-forecast',
@@ -507,24 +525,42 @@ export function publicEventDto(
     ].includes(e.kind)
       ? textList(e.metadata?.detailAreas, 100, 100)
       : [],
-    weather:
-      e.kind === 'forecast' ||
-      e.kind === 'marine-forecast' ||
-      e.kind === 'outlook'
-        ? textList(e.metadata?.weather, 4, 100)
-        : [],
-    tempMin:
-      e.kind === 'forecast' ||
-      e.kind === 'marine-forecast' ||
-      e.kind === 'outlook'
-        ? numInRange(e.metadata?.tempMin, -60, 60)
-        : null,
-    tempMax:
-      e.kind === 'forecast' ||
-      e.kind === 'marine-forecast' ||
-      e.kind === 'outlook'
-        ? numInRange(e.metadata?.tempMax, -60, 60)
-        : null,
+    // 💡 コンソールは警報系・天気系の右パネルで天気・気温を読むため、
+    // その種別範囲で出す（値は検証済みのものだけ）。
+    weather: [
+      'warning',
+      'marine-warning',
+      'marine-forecast',
+      'forecast',
+      'outlook',
+      'weather-info',
+      'quake-advisory',
+    ].includes(e.kind)
+      ? textList(e.metadata?.weather, 4, 100)
+      : [],
+    tempMin: [
+      'warning',
+      'marine-warning',
+      'marine-forecast',
+      'forecast',
+      'outlook',
+      'weather-info',
+      'quake-advisory',
+    ].includes(e.kind)
+      ? numInRange(e.metadata?.tempMin, -60, 60)
+      : null,
+    tempMax: [
+      'warning',
+      'marine-warning',
+      'marine-forecast',
+      'forecast',
+      'outlook',
+      'weather-info',
+      'quake-advisory',
+      'heat',
+    ].includes(e.kind)
+      ? numInRange(e.metadata?.tempMax, -60, 60)
+      : null,
     // 🌊 津波: 高さは予報区の最大値、到達は解除区を除く最速値。
     tsunamiGrade:
       e.kind === 'tsunami' ? textInRange(e.metadata?.grade, 50) : null,
@@ -564,8 +600,8 @@ export function publicEventDto(
       return first?.arrivalLabel ?? textInRange(e.metadata?.arrivalLabel, 100);
     })(),
     tsunamiAreas: e.kind === 'tsunami' ? tsunamiAreas : [],
-    // 🌀 台風: 現行ingestは中心気圧・最大風速をmetadataへ入れていない
-    // ため当面null（将来キーが入ればそのまま出る）。
+    // 🌀 台風諸元（中心気圧・最大風速・最大瞬間風速・名前・号数）。
+    // 経路によっては取れず、その場合はnullのまま。
     typhoonName:
       e.kind === 'typhoon' ? textInRange(e.metadata?.typhoonName, 100) : null,
     typhoonNumber:
@@ -589,19 +625,28 @@ export function publicEventDto(
         ? (numInRange(e.metadata?.maxGustSpeedMs, 0, 150) ??
           numInRange(e.metadata?.gustSpeedMs, 0, 150))
         : null,
-    // 🌊 河川・ダム: 氾濫危険水位は現行metadataに無いため当面null。
+    // 🌊 河川・洪水: コンソールは flood でも河川指標を読むため両種別で出す。
+    // 氾濫危険水位は観測所マスタ補完分が入った場合のみ値が付く。
     riverLevelM:
-      e.kind === 'river' ? numInRange(e.metadata?.levelM, -100, 1000) : null,
-    riverState: e.kind === 'river' ? textInRange(e.metadata?.state, 40) : null,
+      e.kind === 'river' || e.kind === 'flood'
+        ? numInRange(e.metadata?.levelM, -100, 1000)
+        : null,
+    riverState:
+      e.kind === 'river' || e.kind === 'flood'
+        ? textInRange(e.metadata?.state, 40)
+        : null,
     riverRain10mMm:
-      e.kind === 'river' ? numInRange(e.metadata?.rain10m, 0, 1000) : null,
+      e.kind === 'river' || e.kind === 'flood'
+        ? numInRange(e.metadata?.rain10m, 0, 1000)
+        : null,
     floodDangerLevelM:
-      e.kind === 'river'
+      e.kind === 'river' || e.kind === 'flood'
         ? (numInRange(e.metadata?.floodDangerLevelM, -100, 1000) ??
           numInRange(e.metadata?.dangerLevelM, -100, 1000))
         : null,
     stationName: [
       'river',
+      'flood',
       'dam',
       'tide',
       'tide-info',
@@ -613,7 +658,7 @@ export function publicEventDto(
         textInRange(e.metadata?.name, 100))
       : null,
     riverName:
-      e.kind === 'river' || e.kind === 'dam'
+      e.kind === 'river' || e.kind === 'flood' || e.kind === 'dam'
         ? textInRange(e.metadata?.riverName, 100)
         : null,
     damStorageRatePercent:
@@ -632,7 +677,10 @@ export function publicEventDto(
         : null,
     // 🌡️ 熱中症（WBGT）と避難情報。
     wbgtMax:
-      e.kind === 'heat' ? numInRange(e.metadata?.maxWbgt, -10, 60) : null,
+      e.kind === 'heat'
+        ? (numInRange(e.metadata?.maxWbgt, -10, 60) ??
+          numInRange(e.metadata?.wbgt, -10, 60))
+        : null,
     evacuationLevel:
       e.kind === 'evacuation' ? intInRange(e.metadata?.level, 1, 5) : null,
     targetHouseholds:
@@ -648,13 +696,15 @@ export function publicEventDto(
     evacDistricts: e.kind === 'evacuation' ? evacDistrictsOf(e.metadata) : [],
     // 🌊 潮位・波浪・大気質。
     tideLevelCm:
-      e.kind === 'tide' ? numInRange(e.metadata?.levelCm, -2000, 2000) : null,
+      e.kind === 'tide' || e.kind === 'tide-info'
+        ? numInRange(e.metadata?.levelCm, -2000, 2000)
+        : null,
     tideDepartureCm:
-      e.kind === 'tide'
+      e.kind === 'tide' || e.kind === 'tide-info'
         ? numInRange(e.metadata?.departureCm, -2000, 2000)
         : null,
     tideMaxLevelCm:
-      e.kind === 'tide'
+      e.kind === 'tide' || e.kind === 'tide-info'
         ? numInRange(e.metadata?.maxLevelCm, -2000, 2000)
         : null,
     waveHeightM:
@@ -687,7 +737,8 @@ export function publicEventDto(
     // 🚨 消防庁報告・海外警報・火山補足・停電補足・地震補足。
     reportNumber:
       e.kind === 'fdma-report'
-        ? intInRange(e.metadata?.reportNumber, 0, 9999)
+        ? (intInRange(e.metadata?.reportNumber, 0, 9999) ??
+          intInRange(e.metadata?.edition, 0, 9999))
         : null,
     damageTotals:
       e.kind === 'fdma-report'
@@ -729,11 +780,16 @@ export function publicEventDto(
       ? textInRange(e.metadata?.restorationEstimate, 100)
       : null,
     mmi:
-      e.kind === 'quake' || e.kind === 'global-alert'
+      e.kind === 'quake' ||
+      e.kind === 'eew' ||
+      e.kind === 'userquake' ||
+      e.kind === 'global-alert'
         ? numInRange(e.metadata?.mmi, 0, 12)
         : null,
     tsunamiComment:
-      e.kind === 'quake' ? textInRange(e.metadata?.tsunamiComment, 200) : null,
+      e.kind === 'quake' || e.kind === 'eew' || e.kind === 'userquake'
+        ? textInRange(e.metadata?.tsunamiComment, 200)
+        : null,
     source:
       meta && policy.isPublicSource(e.sourceId)
         ? {
