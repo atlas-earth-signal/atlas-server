@@ -47,6 +47,7 @@ import {
   type PublicPolicy,
 } from './public-policy.ts';
 import {CompatApi} from './compat.ts';
+import {withOutageCardMetadata} from './outage-card.ts';
 import {SseFrameQueue} from './sse-stream.ts';
 import {
   APPROVAL_STATUSES,
@@ -1119,14 +1120,29 @@ export function createApp(deps: AppDeps) {
         // 🌋 公開呼び出し元にはポリシーでマスクされたイベントを返す（内部
         // ソースとEEW-offは存在しないものと区別できず、EEW summaryは
         // マグニチュード／座標なしで描画される）。
-        const visible = wantsAdminDto(req) ? event : policy.maskEvent(event);
-        if (!visible) {
+        const admin = wantsAdminDto(req);
+        const masked = admin ? event : policy.maskEvent(event);
+        if (!masked) {
           return errorJson(
             'NOT_FOUND',
             '指定されたイベントが見つかりません。IDと保持期間を確認してください。',
             404,
           );
         }
+        /* 🚨 停電カードは同じ事業者の管内集約で描く。公開面では
+           ポリシーで見えるイベントだけを集約材料にし、集約失敗時は
+           単独カードへ落とす（withOutageCardMetadata内蔵）。
+         */
+        const visible = withOutageCardMetadata(masked, () =>
+          [
+            ...store.getActiveEventsByKind('power-outage'),
+            ...store.listEvents({
+              kind: 'power-outage',
+              status: 'resolved',
+              limit: 500,
+            }),
+          ].filter(candidate => admin || policy.maskEvent(candidate) !== null),
+        );
         const svg = renderAtlasEventCardSvg(visible, id => {
           const meta = sourceMeta(id);
           return {

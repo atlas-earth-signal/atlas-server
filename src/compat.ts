@@ -29,6 +29,7 @@ import {
   tryRenderSvgPng,
 } from '@atlas-earth-signal/earth-signal-delivery';
 import {maskEewSummary, type PublicPolicy} from './public-policy.ts';
+import {withOutageCardMetadata} from './outage-card.ts';
 import {redactSensitiveText, safeErrorMessage} from './redact.ts';
 import {SseFrameQueue} from './sse-stream.ts';
 
@@ -773,11 +774,27 @@ export class CompatApi {
         };
       }
     }
+    /* 🚨 停電カード用に同じ事業者の管内集約metadataを上書きする。
+       集約材料はクライアントに見えるソースだけに限る。集約失敗時は
+       従来の集約カードのまま描く。
+     */
+    const aggregatedCardEvent = withOutageCardMetadata(cardEvent, () =>
+      [
+        ...this.deps.store.getActiveEventsByKind('power-outage'),
+        ...this.deps.store.listEvents({
+          kind: 'power-outage',
+          status: 'resolved',
+          limit: 500,
+        }),
+      ].filter(event =>
+        clientSeesSource(client, this.deps.policy, event.sourceId),
+      ),
+    );
     const visible: AtlasEvent =
-      cardEvent.kind === 'eew' && client.eewMode === 'summary'
-        ? maskEewSummary(cardEvent)
+      aggregatedCardEvent.kind === 'eew' && client.eewMode === 'summary'
+        ? maskEewSummary(aggregatedCardEvent)
         : {
-            ...cardEvent,
+            ...aggregatedCardEvent,
             /*
              * 🖼️ 見えない経路の内部idを画像へ漏らさない
              */
