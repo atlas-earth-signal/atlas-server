@@ -45,7 +45,7 @@
     "@types/node": "^24.0.0",
     "expect": "^30.5.2",
     "gts": "^7.0.0",
-    "typescript": "^5.9.3"
+    "typescript": "^7.1.2"
   },
   "bin": {
     "earth-signal-server": "dist/main.js"
