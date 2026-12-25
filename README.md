@@ -1,45 +1,54 @@
 # earth-signal-server
 
+[English](README.md) | [日本語](README.ja.md)
+
 [![CI](https://github.com/atlas-earth-signal/atlas-server/actions/workflows/ci.yml/badge.svg)](https://github.com/atlas-earth-signal/atlas-server/actions/workflows/ci.yml)
 
-災害・インフラ情報の集約と警報配信を行うHTTPサーバーです。
-公開API、互換API契約、SSE、運用ステータス、Discordボイス読み上げを
-提供します。Webコンソールの静的ファイルは `ATLAS_CONSOLE_DIR` で
-指定したディレクトリから配信できます（未指定時は `console-dist/`）。
+An HTTP server that aggregates disaster and infrastructure information
+and delivers alerts. It provides a public API, a compatibility API
+contract, SSE, operational status, and Discord voice readout. Web
+console static files can be served from the directory specified by
+`ATLAS_CONSOLE_DIR` (`console-dist/` when unset).
 
-既定値は安全側です: ループバックのみで待ち受け、配信は dry-run
-（実送信なし。Discordライブ投稿・ボイス読み上げも dry-run では
-既定で止まり、明示 opt-in でのみ実送信します）、速報画像の添付は
-off、互換APIは無効、公開面の緊急地震速報は summary（表示用要約
-のみ）です。
+Defaults are on the safe side: it listens on loopback only, delivery is
+dry-run (no real sending; Discord live posts and voice readout also
+stop in dry-run by default and only send with explicit opt-in), alert
+image attachment is off, the compatibility API is disabled, and
+earthquake early warnings on the public surface are summary-only
+(display summary only).
 
-死活確認は `GET /healthz`（`{"status":"ok"}`）です。互換APIを
-有効化した場合のみ、互換クライアント向けの `GET /health`
-（`{ok, version}`）も応答します（無効時は404）。
+The health check is `GET /healthz` (`{"status":"ok"}`). Only when the
+compatibility API is enabled does `GET /health` (`{ok, version}`) for
+compatibility clients also respond (404 when disabled).
 
-## 起動
+## Running
 
 ```sh
 npm install @atlas-earth-signal/earth-signal-server
 npx earth-signal-server
 ```
 
-設定は環境変数で行います。全項目と既定値は `.env.example`、
-運用手順は `docs/operations.md`、互換API契約は
-`docs/compat-api.md` を参照してください。
+Configuration is via environment variables. See `.env.example` for all
+items and defaults, `docs/operations.md` for operating procedures, and
+`docs/compat-api.md` for the compatibility API contract (in Japanese).
 
-## 開発
+## Development
 
 ```sh
 npm install
 npm run verify
 ```
 
-Node.js 22 以上が必要です。ライセンスは MIT です。
+Node.js 22 or later is required.
 
-## 注意
+## License
 
-本ソフトウェアは非公式のもので、気象庁等の公式発表を代替する
-ものではありません。生命・財産に関わる判断は公式発表に従って
-ください。情報源データの再配布可否は提供元ごとに異なるため、
-公開インスタンスを運用する場合は各提供元の条件を確認してください。
+MIT License (see `LICENSE`).
+
+## Disclaimer
+
+This software is unofficial and does not replace official announcements
+from the Japan Meteorological Agency or other authorities. Follow
+official announcements for decisions affecting life and property.
+Redistribution terms for source data differ per provider; if you run a
+public instance, check each provider's terms.
