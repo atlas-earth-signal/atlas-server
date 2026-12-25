@@ -21,7 +21,7 @@ jobs:
           node-version: 22
           registry-url: https://npm.pkg.github.com
           scope: '@atlas-earth-signal'
-      - run: npm install --no-audit --no-fund
+      - run: npm ci
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       # 📦 タグとpackage.jsonの版数が一致しない公開を止める

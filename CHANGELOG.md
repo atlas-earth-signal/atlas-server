@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Pin dependencies with `package-lock.json`, switch CI/publish and
+  setup docs to `npm ci`, add Dependabot (weekly, minor/patch
+  grouped) and a CI dependency audit guarded by a lockfile-size
+  check, plus dependency update/rollback docs. Override `tmp` to `^0.2.7` so the audit
+  passes at the high severity level.
 - Persist the Discord live-post message ID in the database
   (`discord_live_messages`) so restarts keep editing the existing
   message instead of posting a new one. A deleted message (404) is

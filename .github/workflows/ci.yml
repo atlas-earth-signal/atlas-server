@@ -26,7 +26,14 @@ jobs:
           node-version: ${{ matrix.node }}
           registry-url: https://npm.pkg.github.com
           scope: '@atlas-earth-signal'
-      - run: npm install --no-audit --no-fund
+      - run: npm ci
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # 🔐 ロックが空・極小のまま監査が空回りしないよう件数を確認してから監査する
+      - name: 依存監査
+        run: |
+          node -e "const l=require('./package-lock.json');const n=Object.keys(l.packages||{}).length;if(n<10){console.error('package-lock.json too small: '+n);process.exit(1)}console.log('locked packages:',n)"
+          npm audit --audit-level=high
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       # 🧪 node --testは対象0件でも成功するため、テストの存在を先に確認する

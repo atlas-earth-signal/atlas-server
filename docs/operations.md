@@ -12,7 +12,7 @@ npm がインストールされていること。SQLite は Node 標準の
 `node:sqlite` を使うため、別途 DB サーバーは不要。
 
 ```sh
-npm install             # 依存を入れる（GitHub Packages の認証が必要）
+npm ci                  # ロックどおりに依存を入れる（GitHub Packages の認証が必要）
 npm run build           # tsc ビルド（コンソール静的ファイルは含まない）
 npm start               # node で起動: サーバー + 取得 + 配信（既定は dry-run）
 ```
@@ -304,7 +304,7 @@ npm run restore -- ./backups/atlas-backup-YYYYMMDD-HHMMSS.db --force
 ## 7. 更新（アップグレード）
 
 1. バックアップを取り、復元ドリルを通す。
-2. 新しいコードを取得し `npm install`、`npm run verify`
+2. 新しいコードを取得し `npm ci`、`npm run verify`
    （公開前チェック・lint・型・ビルド・テスト）。
 3. `npm run build` で tsc 出力を再ビルドする（コンソール静的
    ファイルは別途更新し、`ATLAS_CONSOLE_DIR` の配置を差し替える）。

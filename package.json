@@ -49,5 +49,8 @@
   },
   "bin": {
     "earth-signal-server": "dist/main.js"
+  },
+  "overrides": {
+    "tmp": "^0.2.7"
   }
 }

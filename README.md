@@ -35,11 +35,13 @@ items and defaults, `docs/operations.md` for operating procedures, and
 ## Development
 
 ```sh
-npm install
+npm ci
 npm run verify
 ```
 
 Node.js 22 or later is required.
+
+Dependency updates and rollback: see [docs/dependencies.md](docs/dependencies.md).
 
 ## License
 
