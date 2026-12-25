@@ -42,7 +42,7 @@
     "opusscript": "^0.1.1"
   },
   "devDependencies": {
-    "@types/node": "^24.0.0",
+    "@types/node": "^26.6.12",
     "expect": "^30.5.2",
     "gts": "^7.0.0",
     "typescript": "^5.9.3"
