@@ -4,7 +4,8 @@ permissions:
   packages: read
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # 🧪 mainへのpushは途中でキャンセルせず、最後まで結果を残す
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 on:
   push:
   workflow_dispatch:
@@ -12,21 +13,30 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # 🧪 engines（Node.js 22以上）の範囲で22と24の両方を検証する
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v6
         with:
-          node-version: 22
+          node-version: ${{ matrix.node }}
           registry-url: https://npm.pkg.github.com
           scope: '@atlas-earth-signal'
       - run: npm install --no-audit --no-fund
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # 🧪 node --testは対象0件でも成功するため、テストの存在を先に確認する
+      - run: test "$(find src scripts -name '*.test.ts' | wc -l)" -gt 0
       - run: npm run verify
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   secret-history-scan:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:

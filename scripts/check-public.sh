@@ -14,6 +14,9 @@ patterns=(
   "github_pat_[A-Za-z0-9_]{20,}"
   "AKIA[0-9A-Z]{16}"
   "xox[baprs]-[A-Za-z0-9-]{10,}"
+  "sk""-[A-Za-z0-9_-]{20,}"
+  "npm""_[A-Za-z0-9]{20,}"
+  "AIza[0-9A-Za-z_-]{35}"
   "[A-Za-z0-9_-]{24,}"'\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27,}'
   "eyJ[A-Za-z0-9_-]{10,}"'\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}'
   "100"'\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9]+\.[0-9]+'
@@ -40,8 +43,15 @@ if [ "${1:-}" = "--history" ]; then
   status=0
   for pat in "${patterns[@]}"; do
     hits="$(git rev-list --all | while read -r commit; do
-      git grep -I -l -E "$pat" "$commit" -- . \
-        ':!package-lock.json' ':!scripts/check-public.sh' 2>/dev/null
+      out="$(git grep -I -l -E "$pat" "$commit" -- . \
+        ':!package-lock.json' ':!scripts/check-public.sh' 2>/dev/null)"
+      rc=$?
+      if [ "$rc" -gt 1 ]; then
+        echo "check-public --history: git grepが失敗しました（$commit）" >&2
+        echo "__SCAN_ERROR__"
+      elif [ -n "$out" ]; then
+        printf '%s\n' "$out"
+      fi
     done | sort -u)"
     if [ -n "$hits" ]; then
       echo "check-public --history: パターンに一致しました: $pat" >&2
@@ -57,10 +67,12 @@ fi
 
 status=0
 # ⚠️ .env自体が作業ツリーにあれば警告でなく失敗
-if [ -f .env ]; then
-  echo "check-public: 作業ツリーに .env ファイルがあります。公開前に削除してください" >&2
+for envfile in .env .env.*; do
+  [ -f "$envfile" ] || continue
+  [ "$envfile" = ".env.example" ] && continue
+  echo "check-public: 作業ツリーに $envfile ファイルがあります。公開前に削除してください" >&2
   status=1
-fi
+done
 for pat in "${patterns[@]}"; do
   # 📁 linked worktreeでは.gitがファイルのため--excludeでも除く。
   hits="$(grep -RIlE \
@@ -71,7 +83,13 @@ for pat in "${patterns[@]}"; do
       --exclude=.git \
       --exclude=package-lock.json \
       --exclude=check-public.sh \
-      "$pat" . || true)"
+      "$pat" .)"
+  rc=$?
+  if [ "$rc" -gt 1 ]; then
+    echo "check-public: grepが失敗しました（パターン: $pat）" >&2
+    status=1
+    continue
+  fi
   if [ -n "$hits" ]; then
     echo "check-public: パターンに一致しました: $pat" >&2
     printf '%s\n' "$hits" >&2

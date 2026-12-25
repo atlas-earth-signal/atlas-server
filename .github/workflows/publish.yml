@@ -6,9 +6,14 @@ on:
   push:
     tags:
       - 'v*'
+concurrency:
+  group: publish-${{ github.ref }}
+  # 📦 公開処理は途中でキャンセルしない
+  cancel-in-progress: false
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v6
@@ -19,7 +24,13 @@ jobs:
       - run: npm install --no-audit --no-fund
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - run: npm run build
+      # 📦 タグとpackage.jsonの版数が一致しない公開を止める
+      - name: タグと版数の一致確認
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      # 🧪 公開前にlint・型検査・テストまで通す（buildだけでは公開しない）
+      - run: npm run verify
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: npm publish
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
