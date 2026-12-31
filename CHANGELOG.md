@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## [Unreleased]
+
+### Changed
+
+- 📌 READMEを日本語正本に統一した（日本語を `README.md`、英語を `README.en.md` とし、相互リンクと参照を更新）。
 
 - Pin dependencies with `package-lock.json`, switch CI/publish and
   setup docs to `npm ci`, add Dependabot (weekly, minor/patch
