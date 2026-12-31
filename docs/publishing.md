@@ -1,76 +1,36 @@
-# Publishing checklist
+# 公開チェックリスト
 
-ATLAS is designed to be publishable (MIT code, no personal
-infrastructure details, safe defaults), but making the repository
-public and running a public instance are separate decisions with
-separate obligations. This checklist covers both. The per-source
-data terms behind the defaults are documented in the ingest package,
-not in this repository.
+[English](publishing.en.md) | [日本語](publishing.md)
 
-## Before making the repository public
+ATLASは公開可能に設計されています（MITコード、個人インフラの詳細なし、安全な既定値）が、リポジトリを公開することと公開インスタンスを運用することは、別々の義務を伴う別々の判断です。本チェックリストは両方を対象とします。既定値の背後にある出所ごとのデータ規約は、本リポジトリではなくingestパッケージに文書化されています。
 
-Code-side (done in-repo, keep them green):
+## リポジトリを公開する前に
 
-- [ ] `npm run verify` passes on Node >= 22 (includes `check-public` working-tree
-      scan for secrets / personal infrastructure details).
-- [ ] `npm run check-public -- --history` passes (full-history
-      patch scan; also a CI job). This is a lightweight pattern scan,
-      not a substitute for GitHub secret scanning below.
-- [ ] README disclaimer, LICENSE (MIT), SECURITY.md, and
-      THIRD_PARTY_LICENSES.md are present and current.
-- [ ] Opt-in source list matches the ingest package documentation:
-      sources without a redistribution licence are off by default.
-- [ ] No real credentials, webhook URLs, hostnames, or operator data
-      in issues, PR descriptions, or release notes you are about to
-      make visible.
+コード側（リポジトリ内で実施済み、グリーンを保つこと）:
 
-GitHub-side (maintainer, at publish time):
+- [ ] `npm run verify` がNode >= 22で通過する（秘密・個人インフラ詳細に対する `check-public` 作業ツリースキャンを含む）。
+- [ ] `npm run check-public -- --history` が通過する（全履歴パッチスキャン。CIジョブでもあります）。これは軽量なパターンスキャンであり、以下のGitHub secret scanningの代替ではありません。
+- [ ] READMEの免責事項、LICENSE（MIT）、SECURITY.md、THIRD_PARTY_LICENSES.mdが存在し、最新である。
+- [ ] オプトイン出所一覧がingestパッケージの文書と一致する。再配布ライセンスのない出所は既定で無効である。
+- [ ] 公開しようとしているイシュー、PR説明、リリースノートに、本物の資格情報、webhook URL、ホスト名、運用者データがない。
 
-- [ ] Settings → Code security: enable **secret scanning** and
-      **push protection**.
-- [ ] Settings → Code security: enable **Private Vulnerability
-      Reporting** (SECURITY.md points reporters there).
-- [ ] Enable **Dependabot alerts** and security updates
-      (`.github/dependabot.yml` already schedules version updates
-      for npm and github-actions).
-- [ ] Repository description and topics (e.g. `disaster-information`,
-      `earthquake`, `nodejs`, `typescript`); do not imply official
-      status or affiliation with any data provider.
-- [ ] Branch protection for `main` if contributions are expected
-      (require CI `verify` + `secret-history-scan`).
-- [ ] First release: tag, release notes with the unofficial /
-      not-for-life-safety disclaimer, and known limitations
- (docs/known-limitations.md).
-- [ ] Decide the support policy stated in SECURITY.md still matches
-      reality (latest `main` only, pre-1.0).
+GitHub側（メンテナー、公開時）:
 
-## Before running a public instance
+- [ ] Settings → Code security: **secret scanning** と **push protection** を有効化する。
+- [ ] Settings → Code security: **Private Vulnerability Reporting** を有効化する（SECURITY.mdは報告者をそこへ案内しています）。
+- [ ] **Dependabotアラート**とセキュリティ更新を有効化する（`.github/dependabot.yml` はすでにnpmとgithub-actionsのバージョン更新をスケジュールしています）。
+- [ ] リポジトリの説明とトピック（例: `disaster-information`、`earthquake`、`nodejs`、`typescript`）。いかなるデータ提供者との公式な地位や提携も示唆しないこと。
+- [ ] 貢献が期待される場合は `main` のブランチ保護（CI `verify`＋`secret-history-scan` を必須）。
+- [ ] 初回リリース: タグ、非公式・生命安全用途ではない旨の免責事項を含むリリースノート、既知の制限（docs/known-limitations.md）。
+- [ ] SECURITY.mdに記載されたサポートポリシーが依然として実態と一致するか判断する（最新 `main` のみ、1.0未満）。
 
-Publishing code does not grant rights in upstream data. A public
-instance redistributes whatever it serves:
+## 公開インスタンスを運用する前に
 
-- [ ] Only enable sources whose terms allow your redistribution
-      scope. Opt-in sources
-      (evac-yahoo, soramame, telecom-outage, power-outage, bmkg,
-      evac-portal, mlit-road, nowphas) need a deliberate decision;
-      xroad is also off by default (observation only, no events).
-      Enabling one alone does not publish it: opt-in sources are
-      internal on the unauthenticated surfaces by default and appear
-      there only when also listed in `ATLAS_PUBLIC_SOURCES`.
-- [ ] Attribution is displayed and not stripped (console,
-      notifications, digests, flash images, map tiles).
-- [ ] `ATLAS_ADMIN_TOKEN` set (also behind a reverse proxy), TLS
-      terminated at the proxy, approval gate considered for live
-      delivery (`ATLAS_APPROVAL_*`; startup/ops warn while live
-      delivery runs without it).
-- [ ] Poll intervals left as shipped (per-source intervals, jitter,
-      backoff, circuit breaker). Do not shorten them: many public
-      instances polling aggressively can get a provider to block
-      everyone. See the load notes in the ingest package
-      documentation.
-- [ ] Map tiles: browser fetches provider tiles directly; never
-      bulk-download or proxy them. Custom/self-hosted layers need
-      attribution (`ATLAS_MAP_TILE_ATTRIBUTION` is enforced;
-      self-hosted sources warn when no attribution is known).
-- [ ] The unofficial / not-for-life-safety disclaimer is visible to
-      your users, not just in this repository.
+コードの公開は、上流データへの権利を付与しません。公開インスタンスは、配信するものすべてを再配布します。
+
+- [ ] 自分の再配布範囲を規約が許可する出所だけを有効化する。オプトイン出所（evac-yahoo、soramame、telecom-outage、power-outage、bmkg、evac-portal、mlit-road、nowphas）には意図的な判断が必要です。xroadも既定で無効です（観測のみ、イベントなし）。1つを有効化しただけでは公開されません。オプトイン出所は未認証画面では既定で内部であり、`ATLAS_PUBLIC_SOURCES` にも列挙された場合にだけそこに現れます。
+- [ ] 出典表示が表示され、剥がされていない（コンソール、通知、ダイジェスト、速報画像、地図タイル）。
+- [ ] `ATLAS_ADMIN_TOKEN` を設定する（リバースプロキシの背後でも）。TLSはプロキシで終端し、ライブ配信には承認ゲートを検討する（`ATLAS_APPROVAL_*`。それなしでライブ配信が動作している間、起動・opsが警告します）。
+- [ ] ポーリング間隔は出荷時のままにする（出所ごとの間隔、ジッター、バックオフ、サーキットブレーカー）。短縮しないでください。多くの公開インスタンスが攻撃的にポーリングすると、提供者が全員をブロックする場合があります。ingestパッケージ文書の負荷に関する注記を参照してください。
+- [ ] 地図タイル: ブラウザは提供者のタイルを直接取得します。決して一括ダウンロードやプロキシをしないでください。カスタム・自前配信レイヤーには出典表示が必要です（`ATLAS_MAP_TILE_ATTRIBUTION` は強制され、自前配信出所は出典表示が不明な場合に警告します）。
+- [ ] 非公式・生命安全用途ではない旨の免責事項が、本リポジトリだけでなく、ユーザーにも見える。

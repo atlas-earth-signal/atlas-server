@@ -1,32 +1,12 @@
-# Known limitations
+# 既知の制限
 
-Areas that are implemented but not yet verified against live
-upstreams, or deliberately left incomplete. Per-source coverage and
-terms are documented in the ingest package, not in this repository.
+[English](known-limitations.en.md) | [日本語](known-limitations.md)
 
-- dmdss live connection (no credential in the development
-  environment) and its structured detail extraction.
-- power-outage TEPCO / Chubu / Okiden reachability from some
-  networks (403 from the development environment; parsers are
-  fixture-verified).
-- fdma damage tables extract only when validation passes (one live
-  report did, one safely fell back). telecom-outage SoftBank/Rakuten
-  list formats need live-network verification (403 from the
-  verification egress); Docomo non-normal `data-status` values are
-  unobserved. traffic-anomaly remains unimplemented (no baseline /
-  false-alarm evaluation; xroad redistribution unconfirmed).
-  soramame PM2.5 thresholds are an hourly marker, not the official
-  advisory judgement.
-- wbgt live CSV format (off-season at verification time).
-- Detector/intelligence rules (severity thresholds, grouping) —
-  severity is explicit per adapter where the upstream provides a
-  level, otherwise a conservative default.
-- Delivery volume: mlit-road (~1.3k active closures) and tile
-  sources (up to 245/735 tile events per frame) are handled by
-  digest aggregation (default on): below-high severities aggregate
-  per source × kind over 60s, non-immediate deliveries are
-  rate-limited per source (5/10min, excess carried), and the
-  first-sync backlog is one digest per source. Tile level 4 (high)
-  still delivers individually under the default immediate
-  threshold; set `ATLAS_DELIVERY_IMMEDIATE_SEVERITY=critical` to
-  aggregate it.
+実装済みだがライブの上流に対してまだ検証されていない領域、または意図的に未完成のまま残した領域です。出所ごとのカバー範囲と規約は、本リポジトリではなくingestパッケージに文書化されています。
+
+- dmdssのライブ接続（開発環境に資格情報なし）と、その構造化された詳細抽出。
+- 一部ネットワークからのpower-outage TEPCO / 中部 / 沖電への到達可能性（開発環境からは403。パーサーはフィクスチャ検証済み）。
+- fdmaの被害表は、検証が通過した場合にだけ抽出します（ライブ報告1件は通過し、1件は安全にフォールバックしました）。telecom-outageのSoftBank/Rakuten一覧形式は、ライブネットワークでの検証が必要です（検証用egressからは403）。Docomoの通常でない `data-status` 値は未観測です。traffic-anomalyは未実装のままです（ベースライン・誤報評価なし。xroadの再配布は未確認）。soramameのPM2.5しきい値は毎時のマーカーであり、公式の注意報判断ではありません。
+- wbgtのライブCSV形式（検証時点ではオフシーズン）。
+- 検出・インテリジェンスのルール（深刻度しきい値、グループ化）— 深刻度は、上流がレベルを提供する場合はアダプターごとに明示し、そうでなければ保守的な既定値とします。
+- 配信量: mlit-road（約1.3k件のアクティブな通行止め）とタイル出所（フレームあたり最大245/735件のタイルイベント）は、ダイジェスト集約（既定で有効）で処理します。high未満の深刻度は出所×種別ごとに60秒で集約し、即時でない配信は出所ごとにレート制限し（5件/10分、超過分は繰り越し）、初回同期の滞留分は出所ごとに1ダイジェストとします。タイルレベル4（high）は、既定の即時しきい値では依然として個別に配信されます。集約するには `ATLAS_DELIVERY_IMMEDIATE_SEVERITY=critical` を設定してください。

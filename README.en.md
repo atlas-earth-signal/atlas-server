@@ -41,7 +41,7 @@ npm run verify
 
 Node.js 22 or later is required.
 
-Dependency updates and rollback: see [docs/dependencies.md](docs/dependencies.md).
+Dependency updates and rollback: see [docs/dependencies.md](docs/dependencies.en.md).
 
 ## License
 

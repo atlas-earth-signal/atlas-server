@@ -1,32 +1,35 @@
-# Dependencies
+# 依存関係
 
-Dependency versions are pinned by `package-lock.json`. Install with
-`npm ci`, which installs exactly the locked versions and fails when
-`package.json` and the lockfile disagree. Do not use `npm install`
-for routine setup; it may rewrite the lockfile.
+[English](dependencies.en.md) | [日本語](dependencies.md)
 
-Dependencies under the `@atlas-earth-signal` scope are fetched from
-GitHub Packages; set `NODE_AUTH_TOKEN` before `npm ci` (see `.npmrc`).
+依存バージョンは `package-lock.json` で固定します。インストールは
+`npm ci` を使ってください。ロックどおりの版だけが入り、
+`package.json` とロックが食い違うと失敗します。通常のセットアップで
+`npm install` を使うとロックが書き換わることがあります。
 
-## Automated checks
+`@atlas-earth-signal` スコープの依存は GitHub Packages から取得します。
+`npm ci` の前に `NODE_AUTH_TOKEN` を設定してください（`.npmrc` 参照）。
 
-- CI runs `npm audit --audit-level=high` after checking that the
-  lockfile contains a plausible number of packages, so an empty or
-  truncated lockfile cannot make the audit pass vacuously.
-- Dependabot checks npm and GitHub Actions dependencies weekly.
-  Minor and patch updates are grouped into one pull request; major
-  updates arrive as separate pull requests for individual review.
+## 自動確認
 
-## Updating
+- CI はロック内のパッケージ件数が妥当か確認したうえで
+  `npm audit --audit-level=high` を実行します。ロックが空・極小の
+  まま監査が空回りして成功することはありません。
+- Dependabot が npm と GitHub Actions の依存を週次で確認します。
+  minor/patch 更新は1つのPRにまとめ、major 更新は個別PRで
+  1件ずつ確認します。
 
-1. Review the Dependabot pull request (or run `npm update` /
-   `npm install <package>@<version>` on a branch for a manual update).
-2. Run `npm ci` and the project's verification (`npm run verify`
-   where available), plus `npm audit --audit-level=high`.
-3. Record the change under Unreleased in `CHANGELOG.md`.
+## 更新手順
 
-## Rolling back
+1. Dependabot のPRを確認します（手動更新の場合はブランチ上で
+   `npm update` または `npm install <package>@<version>`）。
+2. `npm ci` のうえ検証（`npm run verify` がある場合はそれ）と
+   `npm audit --audit-level=high` を実行します。
+3. `CHANGELOG.md` の Unreleased に記録します。
 
-Revert the update commit (both `package.json` and
-`package-lock.json` together), then run `npm ci` to restore the
-previously locked versions. Never edit `package-lock.json` by hand.
+## 戻し手順
+
+更新コミットを revert します（`package.json` と
+`package-lock.json` を必ずセットで戻します）。その後 `npm ci` で
+従来のロックどおりの版へ戻ります。`package-lock.json` は手で
+編集しません。
