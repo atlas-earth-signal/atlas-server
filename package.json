@@ -38,7 +38,7 @@
     "@atlas-earth-signal/earth-signal-core": "^0.1.0",
     "@atlas-earth-signal/earth-signal-delivery": "^0.1.0",
     "@atlas-earth-signal/earth-signal-ingest": "^0.1.0",
-    "libsodium-wrappers": "^0.8.4",
+    "libsodium-wrappers": "^0.9.0",
     "opusscript": "^0.1.1"
   },
   "devDependencies": {
